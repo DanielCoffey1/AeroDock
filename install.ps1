@@ -1,46 +1,108 @@
 [CmdletBinding()]
 param([switch]$Preview,[switch]$NoStartup,[switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
+$version = '1.1.0'
 $dest = Join-Path $env:LOCALAPPDATA 'AeroDock'
 $exe = Join-Path $dest 'AeroDock.exe'
-$link = Join-Path ([Environment]::GetFolderPath('Startup')) 'AeroDock.lnk'
-if (Get-Process AeroDock -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq (Get-Process -Id $PID).SessionId }) {
-    throw 'Exit AeroDock from its app menu before updating, previewing or uninstalling.'
-}
-function Remove-DockStartup {
-    if (Test-Path -LiteralPath $link) {
-        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-        if ($shortcut.TargetPath -ne $exe) {throw "An unrelated shortcut already exists at $link."}
-        Remove-Item -LiteralPath $link
+$installer = Join-Path $dest 'install.ps1'
+$pins = Join-Path $dest 'pins.txt'
+$startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'AeroDock.lnk'
+$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'AeroDock.lnk'
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AeroDock'
+$ps = "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
+$shell = New-Object -ComObject WScript.Shell
+$session = (Get-Process -Id $PID).SessionId
+
+function Get-DockProcesses {
+    Get-Process -Name AeroDock -ErrorAction SilentlyContinue | Where-Object {
+        $_.SessionId -eq $session -and $_.Path -eq $exe
     }
+}
+function Stop-InstalledDock {
+    $running = @(Get-DockProcesses)
+    if (!$running.Count) {return}
+    # Leave the taskbar recovery process running until the main app exits.
+    $main = Get-CimInstance Win32_Process -Filter "Name='AeroDock.exe'" | Where-Object {
+        $_.ProcessId -in $running.Id -and $_.ExecutablePath -eq $exe -and $_.CommandLine -notmatch '--watch'
+    }
+    foreach ($item in $main) {
+        $app = $running | Where-Object Id -eq $item.ProcessId
+        if (!$app.CloseMainWindow() -or !$app.WaitForExit(2000)) {
+            if (!$app.HasExited) {$app.Kill()}
+        }
+    }
+    foreach ($app in $running) {
+        if (!$app.WaitForExit(5000)) {throw 'Exit AeroDock and try again.'}
+    }
+}
+function Set-DockLink([string]$Path, [bool]$Enabled) {
+    if (!$Enabled) {
+        if (Test-Path -LiteralPath $Path) {Remove-Item -LiteralPath $Path}
+        return
+    }
+    $shortcut = $shell.CreateShortcut($Path)
+    $shortcut.TargetPath = $exe
+    $shortcut.WorkingDirectory = $dest
+    $shortcut.IconLocation = "$exe,0"
+    $shortcut.Description = 'Open AeroDock'
+    $shortcut.Save()
+}
+if ($Preview) {
+    if (Get-DockProcesses) {throw 'Exit AeroDock before previewing.'}
+    & "$PSScriptRoot\build.ps1"
+    Start-Process -FilePath "$PSScriptRoot\bin\AeroDock.exe" -ArgumentList '--preview'
+    return
+}
+foreach ($path in @($menu,$startup)) {
+    if ((Test-Path -LiteralPath $path) -and $shell.CreateShortcut($path).TargetPath -ne $exe) {
+        throw "A different app owns $path."
+    }
+}
+if ((Test-Path $key) -and (Get-ItemProperty $key).InstallLocation -ne $dest) {
+    throw 'A different AeroDock installation is registered.'
 }
 if ($Uninstall) {
-    Remove-DockStartup
-    foreach ($name in 'AeroDock.exe','pins.txt','install.ps1') {
-        $path = Join-Path $dest $name
+    Stop-InstalledDock
+    Set-DockLink $startup $false
+    Set-DockLink $menu $false
+    foreach ($path in @($exe,$pins,$installer)) {
         if (Test-Path -LiteralPath $path) {Remove-Item -LiteralPath $path}
     }
+    if (Test-Path -LiteralPath $key) {Remove-Item -LiteralPath $key}
     if ((Test-Path -LiteralPath $dest) -and !(Get-ChildItem -LiteralPath $dest -Force)) {
         [IO.Directory]::Delete($dest)
     }
+    Write-Host 'AeroDock removed.'
     return
 }
 if (![Environment]::Is64BitOperatingSystem -or [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber -lt 22621) {
     throw 'Requires Windows 11 22H2 or newer on x64.'
 }
-if ($Preview) {
-    & "$PSScriptRoot\build.ps1"
-    Start-Process -FilePath "$PSScriptRoot\bin\AeroDock.exe" -ArgumentList '--preview'
-    return
+$auto = !$NoStartup -and (!(Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath $startup))
+# Compile before interrupting an existing installation.
+& "$PSScriptRoot\build.ps1"
+New-Item -ItemType Directory -Path $dest -Force | Out-Null
+Stop-InstalledDock
+Copy-Item -LiteralPath "$PSScriptRoot\bin\AeroDock.exe" -Destination $exe -Force
+if (!(Test-Path -LiteralPath $pins)) {Copy-Item -LiteralPath "$PSScriptRoot\pins.txt" -Destination $pins}
+Copy-Item -LiteralPath "$PSScriptRoot\install.ps1" -Destination $installer -Force
+Set-DockLink $menu $true
+Set-DockLink $startup $auto
+if (!(Test-Path $key)) {New-Item -Path $key -Force | Out-Null}
+$metadata = @{
+    DisplayName='AeroDock'
+    DisplayVersion=$version
+    Publisher='DanielCoffey1'
+    InstallLocation=$dest
+    DisplayIcon="$exe,0"
+    URLInfoAbout='https://github.com/DanielCoffey1/AeroDock'
+    UninstallString=('"{0}" -NoProfile -ExecutionPolicy RemoteSigned -File "{1}" -Uninstall' -f $ps,$installer)
 }
-& "$PSScriptRoot\build.ps1" -Destination $dest
-Copy-Item -LiteralPath "$PSScriptRoot\install.ps1" -Destination $dest -Force
-Remove-DockStartup
-if (!$NoStartup) {
-    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-    $shortcut.TargetPath = $exe
-    $shortcut.WorkingDirectory = $dest
-    $shortcut.Save()
+foreach ($name in $metadata.Keys) {
+    New-ItemProperty -Path $key -Name $name -Value $metadata[$name] -PropertyType String -Force | Out-Null
 }
-Start-Process -FilePath $exe
-Write-Host "Installed in $dest. Press Ctrl+Alt+Space to open the launcher."
+foreach ($name in @('NoModify','NoRepair')) {
+    New-ItemProperty -Path $key -Name $name -Value 1 -PropertyType DWord -Force | Out-Null
+}
+Start-Process -FilePath $exe -WorkingDirectory $dest
+Write-Host "Installed AeroDock $version. Tap the Windows key to search. Remove it in Settings > Apps > Installed apps."
