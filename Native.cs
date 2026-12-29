@@ -1,0 +1,85 @@
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Interop;
+using System.Windows.Media.Imaging;
+
+internal static class Native {
+    [DllImport("user32.dll")] internal static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] internal static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll")] internal static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] internal static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] internal static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] internal static extern bool RegisterHotKey(IntPtr h, int id, uint modifiers, uint key);
+    [DllImport("user32.dll")] internal static extern IntPtr GetWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] internal static extern int GetWindowLong(IntPtr h, int index);
+    [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] internal static extern int GetWindowText(IntPtr h,StringBuilder s,int n);
+    [DllImport("user32.dll")] internal static extern IntPtr GetClassLongPtr(IntPtr h,int index);
+    [DllImport("user32.dll")] internal static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr w,IntPtr l,uint flags,uint ms,out IntPtr result);
+    internal delegate bool Callback(IntPtr h,IntPtr p);
+    [DllImport("user32.dll")] internal static extern bool EnumWindows(Callback f,IntPtr p);
+    [DllImport("dwmapi.dll")] internal static extern int DwmGetWindowAttribute(IntPtr h,int attr,out int val,int size);
+    [DllImport("dwmapi.dll")] internal static extern int DwmSetWindowAttribute(IntPtr h,int attr,ref int val,int size);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
+    [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr dc,IntPtr bmp,uint start,uint count,byte[] pixels,int[] header,uint mode);
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h,IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int x,int y,int w,int h,int rx,int ry);
+    [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h,IntPtr region,bool repaint);
+    [DllImport("user32.dll")] static extern bool SetWindowCompositionAttribute(IntPtr h,ref AttributeData value);
+    [StructLayout(LayoutKind.Sequential)] struct AttributeData { public int Attribute;public IntPtr Data;public int Length; }
+    internal static void Frost(IntPtr h,int width,int height,int radius){
+        var region=CreateRoundRectRgn(0,0,width+1,height+1,radius*2,radius*2);
+        if(SetWindowRgn(h,region,true)==0) DeleteObject(region);
+        var data=new AttributeData{Attribute=19,Data=Marshal.AllocHGlobal(16),Length=16};
+        try {
+            Marshal.Copy(new int[]{4,2,unchecked((int)0x76221F1D),0},0,data.Data,4);
+            SetWindowCompositionAttribute(h,ref data);
+        }catch(EntryPointNotFoundException){}
+        finally{Marshal.FreeHGlobal(data.Data);}
+    }
+    [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ImageFactory { void GetImage(System.Drawing.Size size, uint flags,out IntPtr bitmap); }
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode,PreserveSig=false)]
+    static extern void SHCreateItemFromParsingName(string path,IntPtr context,ref Guid iid,[MarshalAs(UnmanagedType.Interface)] out ImageFactory factory);
+    internal static ImageSource Icon(string path) {
+        IntPtr bmp=IntPtr.Zero;
+        ImageFactory f=null;
+        try {
+            Guid id=typeof(ImageFactory).GUID;
+            SHCreateItemFromParsingName(path,IntPtr.Zero,ref id,out f);
+            f.GetImage(new System.Drawing.Size(48,48),4,out bmp);
+            using(var b=System.Drawing.Image.FromHbitmap(bmp)){
+                var bytes=new byte[b.Width*b.Height*4];
+                var header=new int[12];
+                header[0]=40;header[1]=b.Width;header[2]=-b.Height;header[3]=0x200001;
+                var dc=GetDC(IntPtr.Zero);
+                try {if(GetDIBits(dc,bmp,0,(uint)b.Height,bytes,header,0)==0)return null;}
+                finally{ReleaseDC(IntPtr.Zero,dc);}
+                var src=BitmapSource.Create(b.Width,b.Height,96,96,PixelFormats.Pbgra32,null,bytes,b.Width*4);
+                src.Freeze(); return src;
+            }
+        } catch { return null; }
+        finally { if(bmp!=IntPtr.Zero) DeleteObject(bmp); if(f!=null) Marshal.ReleaseComObject(f); }
+    }
+    internal static ImageSource WindowIcon(IntPtr h) {
+        IntPtr icon;
+        SendMessageTimeout(h,127,new IntPtr(1),IntPtr.Zero,2,40,out icon);
+        if(icon==IntPtr.Zero) icon=GetClassLongPtr(h,-14);
+        if(icon==IntPtr.Zero) return null;
+        try{return Imaging.CreateBitmapSourceFromHIcon(icon,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());}
+        catch{return null;}
+    }
+    internal static IntPtr Tray { get{return FindWindow("Shell_TrayWnd",null);} }
+    internal static void Recover(int pid) {
+        try {using(var process=Process.GetProcessById(pid)) process.WaitForExit();}
+        catch(ArgumentException){}
+        ShowWindow(Tray,8);
+    }
+}
