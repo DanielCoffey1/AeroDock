@@ -1,19 +1,19 @@
-# AeroDock 1.1.0. Download only the five inputs needed to build and install.
+# AeroDock 1.2.0. Download only the five inputs needed to build and install.
 & {
     $ErrorActionPreference = 'Stop'
-    $base = 'https://raw.githubusercontent.com/DanielCoffey1/AeroDock/259f54017d2200bfbd6ca1ecf102458426a61da6'
+    $base = 'https://raw.githubusercontent.com/DanielCoffey1/AeroDock/b053d20b646f7375367503bf9a2849acdfa07743'
     $expected = @{
-        'AeroDock.cs' = '87E3216FB551290D86A4DB4210BBD8FAADC50D00E47A4DAAE81944BA7F2C36BB'
-        'build.ps1' = '622686724E259FE65A414932E5C69F212B94810F2D5E51F991CCF521CAA6EEA5'
-        'install.ps1' = '9013186E14A5492E180539567DBEA37593A987D08B748A4737FB39386BB7D615'
+        'AeroDock.cs' = 'C4586A3416DD7CBC78E12F76460DC647A09F2CCD932B2CE5588E02C7338427F2'
+        'build.ps1' = '5A734815F9EB4B3B4B0C91C3AFFA1032C90472C1375411E3D9124D9A69AE131C'
+        'install.ps1' = '17F882BE5AE8F971EE86FFC8914A17249BCBA4264526E871DF440290E85768DF'
         'Native.cs' = 'BDAD82F01444645055B18B05C85EB7E6D280A50F8D9B09C1D9EC7BDD024154F8'
-        'pins.txt' = '3DF1E0FACC4BC22983F789D8C340896DFED0A69B719FAD50C671186F0513B829'
+        'Settings.cs' = '4AAAA34B71F9ABE13C474EF63A0E5ACA19861AA25D6FEBC502707F19B7E0917D'
     }
     $dir = Join-Path ([IO.Path]::GetTempPath()) ('AeroDock-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $dir | Out-Null
     $client = New-Object System.Net.WebClient
     try {
-        Write-Host 'Downloading AeroDock 1.1.0...'
+        Write-Host 'Downloading AeroDock 1.2.0...'
         foreach ($name in $expected.Keys) {
             $path = Join-Path $dir $name
             $client.DownloadFile("$base/$name",$path)
@@ -25,7 +25,7 @@
         if ($LASTEXITCODE -ne 0) {throw "AeroDock setup failed ($LASTEXITCODE)."}
     } finally {
         $client.Dispose()
-        foreach ($name in @($expected.Keys) + @('bin\AeroDock.ico','bin\AeroDock.exe','bin\pins.txt')) {
+        foreach ($name in @($expected.Keys) + @('bin\AeroDock.ico','bin\AeroDock.exe')) {
             $path = Join-Path $dir $name
             if (Test-Path -LiteralPath $path -PathType Leaf) {Remove-Item -LiteralPath $path -Force}
         }
