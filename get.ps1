@@ -1,20 +1,20 @@
-# AeroDock 1.3.0. Download only the six inputs needed to build and install.
+# AeroDock 1.4.0. Download only the six inputs needed to build and install.
 & {
     $ErrorActionPreference = 'Stop'
-    $base = 'https://raw.githubusercontent.com/DanielCoffey1/AeroDock/d21e680b96011f94e35fb36fdec41e2a1250eb7d'
+    $base = 'https://raw.githubusercontent.com/DanielCoffey1/AeroDock/f9e1aa039644e65940220725dc2b0ad8f7a2a71d'
     $expected = @{
-        'AeroDock.cs' = '5542B0B1F2F0E10179E9473692F78EBF2E2F1FC1E8B7A3946F35E95206824E1D'
+        'AeroDock.cs' = '2D20DC7FD5CF09A5A1733CA82D47AB0498D36BD179CEA7F12BB707CBFCB0BEAA'
         'build.ps1' = '84A28FBC68036A67C6AA82CC58286D61F4F1E9AB5E0AFC7A21390AFB7CC10ABD'
         'DockActions.cs' = '18C1BBDE0C7713221D1D90ACC10171509556AACF6715ABB99030EFF4BE0FFB16'
-        'install.ps1' = 'E7EA509859D647870A7EA931ADC1F3ABFC60578F26B953EDA23E8EA33A47156B'
-        'Native.cs' = 'BDAD82F01444645055B18B05C85EB7E6D280A50F8D9B09C1D9EC7BDD024154F8'
+        'install.ps1' = '3FF35013345BFC7245B0FB5B50E63D146A2019552A2A83DE929884611A62BBF2'
+        'Native.cs' = '17E0290A010F5C57ECCE370141C0679696AF1EA26FB6EE5609229F7A980A9A2A'
         'Settings.cs' = '0048C19A747AF1A6B91C29A183C3BD3D9FDAD5EADE3E2E40221BFD1D8987C47E'
     }
     $dir = Join-Path ([IO.Path]::GetTempPath()) ('AeroDock-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $dir | Out-Null
     $client = New-Object System.Net.WebClient
     try {
-        Write-Host 'Downloading AeroDock 1.3.0...'
+        Write-Host 'Downloading AeroDock 1.4.0...'
         foreach ($name in $expected.Keys) {
             $path = Join-Path $dir $name
             $client.DownloadFile("$base/$name",$path)
