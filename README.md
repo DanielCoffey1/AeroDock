@@ -38,10 +38,15 @@ Preview runs above the current taskbar without installation. Click the blue Star
 
 ## Customize and use
 
-- Edit `%LOCALAPPDATA%\AeroDock\pins.txt` and restart AeroDock. Enter one exact app name per line. Missing apps are skipped.
+**Right-click the dock** or choose **Dock settings** in the launcher. You can also press **Ctrl+,** while the launcher is open.
+
+- Search under **Find apps**, then select **Pin**. Use the arrows to reorder pinned apps, or **Unpin** to remove one. Unpinned running windows remain visible until closed unless you turn off **Show unpinned running apps**.
+- Adjust icon size, spacing and background darkness. Changes apply and save immediately. **Reset** restores appearance defaults and leaves pins alone.
+- On first launch, AeroDock reads the current Windows user's taskbar shortcuts and matches available Store apps. Import is best effort because Windows stores pin data differently across versions. Missing or unrecognized apps can be added from **Find apps**.
+- Updates keep existing AeroDock pins. To replace them, select **Import Windows pins** and review the proposed list. This is a one-time copy. AeroDock does not change the Windows taskbar pin list or sync later changes automatically.
 - Launch AeroDock from Windows Start. Type to search, use the arrow keys and Enter to launch, or Esc to dismiss.
 - Click a running icon to focus or minimize its window. The first matching window takes the place of its pin. Some apps use different process names and may show a second icon.
-- Right-click the dock to open the launcher. **Exit dock** restores the Windows taskbar. Use Ctrl+Alt+Space if available. Tap either **Windows key** to open or close AeroDock. Type immediately to search apps. Win+E, Win+A and Win+N keep their Windows functions. Ctrl+Esc opens native Start. Preview mode leaves the Windows key unchanged.
+- Click the blue Start icon to open the launcher. **Exit dock** restores the Windows taskbar. Use Ctrl+Alt+Space if available. Tap either **Windows key** to open or close AeroDock. Type immediately to search apps. Win+E, Win+A and Win+N keep their Windows functions. Ctrl+Esc opens native Start. Preview mode leaves the Windows key unchanged.
 - Use `& "$env:LOCALAPPDATA\AeroDock\AeroDock.exe"` to reopen the installed app.
 
 ## Windows key behavior
@@ -61,4 +66,3 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 ## Publishing updates
 
 The one-line installer uses the release pinned in get.ps1. After committing changes to the five build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
-

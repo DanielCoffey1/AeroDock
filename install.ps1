@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$Preview,[switch]$NoStartup,[switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
-$version = '1.1.0'
+$version = '1.2.0'
 $dest = Join-Path $env:LOCALAPPDATA 'AeroDock'
 $exe = Join-Path $dest 'AeroDock.exe'
 $installer = Join-Path $dest 'install.ps1'
@@ -65,7 +65,7 @@ if ($Uninstall) {
     Stop-InstalledDock
     Set-DockLink $startup $false
     Set-DockLink $menu $false
-    foreach ($path in @($exe,$pins,$installer)) {
+    foreach ($path in @($exe,$pins,$installer,(Join-Path $dest 'appearance.txt'))) {
         if (Test-Path -LiteralPath $path) {Remove-Item -LiteralPath $path}
     }
     if (Test-Path -LiteralPath $key) {Remove-Item -LiteralPath $key}
@@ -84,7 +84,7 @@ $auto = !$NoStartup -and (!(Test-Path -LiteralPath $exe) -or (Test-Path -Literal
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
 Stop-InstalledDock
 Copy-Item -LiteralPath "$PSScriptRoot\bin\AeroDock.exe" -Destination $exe -Force
-if (!(Test-Path -LiteralPath $pins)) {Copy-Item -LiteralPath "$PSScriptRoot\pins.txt" -Destination $pins}
+
 Copy-Item -LiteralPath "$PSScriptRoot\install.ps1" -Destination $installer -Force
 Set-DockLink $menu $true
 Set-DockLink $startup $auto

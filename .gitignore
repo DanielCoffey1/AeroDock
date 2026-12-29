@@ -1,3 +1,5 @@
 bin/
 *.exe
 *.pdb
+pins.txt
+appearance.txt
