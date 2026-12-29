@@ -172,7 +172,7 @@ class AeroDock : Application {
         menu.Left=(SystemParameters.PrimaryScreenWidth-menu.Width)/2;
         menu.Top=dock.Top-menu.Height-9;
         if(query.Text=="")Filter();else query.Clear();
-        menu.Show();menu.Activate();query.Focus();
+        menu.Show();Native.SetForegroundWindow(new WindowInteropHelper(menu).Handle);menu.Activate();query.Focus();
     }
     void AddButton(FrameworkElement icon,string name,Action click,bool running,bool active){
         var grid=new Grid{Width=44,Height=46};
@@ -250,11 +250,12 @@ class AeroDock : Application {
         RefreshDock();dock.Show();
         var handle=new WindowInteropHelper(dock).Handle;
         HwndSource.FromHwnd(handle).AddHook(delegate(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool handled){
-            if(msg==0x312){handled=true;Toggle();}return IntPtr.Zero;
+            if(msg==0x312 || msg==Native.ToggleLauncher){handled=true;Dispatcher.BeginInvoke(new Action(Toggle));}return IntPtr.Zero;
         });
         Native.RegisterHotKey(handle,1,0x4003,32);
         if(!test){
             if(!Native.IsWindowVisible(Native.Tray))throw new InvalidOperationException("The primary taskbar is already hidden.");
+            Native.BindWindowsKey(handle);
             Process.Start(typeof(AeroDock).Assembly.Location,"--watch "+own);
             hidden=true;Native.ShowWindow(Native.Tray,0);
         }
@@ -262,6 +263,7 @@ class AeroDock : Application {
         timer.Start();
     }
     protected override void OnExit(ExitEventArgs e){
+        Native.ReleaseWindowsKey();
         timer.Stop();if(hidden)Native.ShowWindow(Native.Tray,8);base.OnExit(e);
     }
     [STAThread] public static int Main(string[] args){

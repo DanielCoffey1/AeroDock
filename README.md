@@ -30,7 +30,7 @@ Installation compiles the source under `%LOCALAPPDATA%\AeroDock`, launches it, a
 
 - Edit **pins.txt** in the repository before installation, one exact app display name per line. Missing apps are skipped. File Explorer also matches its Windows app ID. On a running installation edit the copy in the install folder and restart the dock. Reinstalling overwrites that copy.
 - Click a running icon to focus or minimize its window. The first matching window takes the place of its pin. Some apps use different process names and may show a second icon.
-- Right-click the dock to open the launcher. **Exit dock** restores the Windows taskbar. Use Ctrl+Alt+Space if available. The Windows key still opens native Start. Win+A and Win+N keep their Windows functions.
+- Right-click the dock to open the launcher. **Exit dock** restores the Windows taskbar. Use Ctrl+Alt+Space if available. Tap either **Windows key** to open or close AeroDock. Type immediately to search apps. Win+E, Win+A and Win+N keep their Windows functions. Ctrl+Esc opens native Start. Preview mode leaves the Windows key unchanged.
 - Use `& "$env:LOCALAPPDATA\AeroDock\AeroDock.exe"` to reopen the installed app.
 
 ## Remove
@@ -42,6 +42,10 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "$env:LOCALAPPDATA
 ```
 
 This removes the startup shortcut, installed app, installer and local pins. Keep a copy of any pins you want. A separate AeroDock watcher restores the taskbar if the main process crashes. If both processes are ended together and the taskbar stays hidden, restart Windows Explorer from Task Manager.
+
+## Windows key behavior
+
+While running in installed mode, AeroDock uses a Windows keyboard hook to distinguish a single Windows key tap from a keyboard shortcut. It tracks only the held Windows key and whether a combination occurred. It does not log or transmit keystrokes. On a solo tap it sends a brief Ctrl press and releases Win to suppress the native menu. Exiting restores normal Windows key behavior. Other keyboard remappers or elevated apps may interfere.
 
 ## Scope
 

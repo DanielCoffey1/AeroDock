@@ -8,6 +8,55 @@ using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 
 internal static class Native {
+    // Only track whether a Windows key is held alone. Always forward shortcuts.
+    internal const int ToggleLauncher = 0x8001;
+    delegate IntPtr KeyCallback(int code, IntPtr message, IntPtr data);
+    [DllImport("user32.dll", SetLastError=true)] static extern IntPtr SetWindowsHookEx(int kind, KeyCallback callback, IntPtr module, uint thread);
+    [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string module);
+    [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr hook,int code,IntPtr message,IntPtr data);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window,int msg,IntPtr w,IntPtr l);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
+    static readonly KeyCallback winCallback=OnWinKey;
+    static IntPtr keyHook, dockHandle;
+    static int held;
+    static bool solo;
+    internal static void BindWindowsKey(IntPtr window) {
+        dockHandle=window;
+        keyHook=SetWindowsHookEx(13,winCallback,GetModuleHandle(null),0);
+        if(keyHook==IntPtr.Zero)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+    }
+    internal static void ReleaseWindowsKey(){
+        if(keyHook!=IntPtr.Zero)UnhookWindowsHookEx(keyHook);
+        keyHook=IntPtr.Zero;
+    }
+    static IntPtr OnWinKey(int code,IntPtr msg,IntPtr data){
+        if(code==0){
+            int key=Marshal.ReadInt32(data);
+            bool down=msg.ToInt32()==0x100 || msg.ToInt32()==0x104;
+            if(key==0x5B || key==0x5C){
+                if(down && held==0){
+                    held=key;
+                    solo=GetAsyncKeyState(16)>=0 && GetAsyncKeyState(17)>=0 && GetAsyncKeyState(18)>=0;
+                    // Leave Win down until we know whether this is a shortcut.
+                }else if(key!=held)solo=false;
+                else if(!down){
+                    held=0;
+                    if(solo){
+                        solo=false;
+                        // Cancel native Start with a brief Ctrl modifier before releasing Win.
+                        keybd_event(0xA2,0x1D,0,UIntPtr.Zero);
+                        keybd_event(0xA2,0x1D,2,UIntPtr.Zero);
+                        keybd_event((byte)key,(byte)key,3,UIntPtr.Zero);
+                        PostMessage(dockHandle,ToggleLauncher,IntPtr.Zero,IntPtr.Zero);
+                        return new IntPtr(1);
+                    }
+                }
+            }else if(held!=0)solo=false;
+        }
+        return CallNextHookEx(IntPtr.Zero,code,msg,data);
+    }
     [DllImport("user32.dll")] internal static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] internal static extern IntPtr FindWindow(string cls, string title);
     [DllImport("user32.dll")] internal static extern bool ShowWindow(IntPtr h, int cmd);
