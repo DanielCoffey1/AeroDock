@@ -4,44 +4,45 @@ A centered Windows 11 dock and a compact, translucent app launcher. Search filte
 
 AeroDock runs separately from Explorer. It hides the primary Windows taskbar while active and restores it on exit. It requires neither Windhawk nor administrator access. It does not install or change Windhawk mods.
 
-## Try it locally
+## Install or update
 
-Use x64 Windows 11 22H2 or later with the built-in .NET Framework and Windows PowerShell. Extract the ZIP, open PowerShell in the folder containing install.ps1 and run
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 -Preview
-```
-
-Preview runs above your current taskbar without installing or changing startup. Click the blue Start icon or press **Ctrl+Alt+Space**. Type an app name, use the arrow keys and Enter to launch, or Esc to dismiss. Use **Exit dock** before installing or updating.
-
-## Install from GitHub
-
-Review the source before running it. This command uses Git for Windows and PowerShell, downloads a fresh copy and builds the app locally.
+On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this one line. No Git, Windhawk, SDK or administrator access required.
 
 ```powershell
-$d = Join-Path $env:TEMP ([guid]::NewGuid().ToString()); git clone --depth 1 https://github.com/DanielCoffey1/AeroDock.git $d; if ($LASTEXITCODE -eq 0) { powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "$d\install.ps1" }
+irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-For a private repository, sign into Git first. Without Git, download and extract the repository ZIP, review the files, then run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1` in its folder. If PowerShell blocks downloaded files, check their Properties for the Unblock option after review. RemoteSigned applies only to the new PowerShell process. Follow your organization's execution policy.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads five files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
-Installation compiles the source under `%LOCALAPPDATA%\AeroDock`, launches it, and adds a shortcut to the current user's Startup folder. To skip startup, use `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 -NoStartup`. The Git clone stays in the temporary folder. No network connection is needed after download.
-
-## Customize and use
-
-- Edit **pins.txt** in the repository before installation, one exact app display name per line. Missing apps are skipped. File Explorer also matches its Windows app ID. On a running installation edit the copy in the install folder and restart the dock. Reinstalling overwrites that copy.
-- Click a running icon to focus or minimize its window. The first matching window takes the place of its pin. Some apps use different process names and may show a second icon.
-- Right-click the dock to open the launcher. **Exit dock** restores the Windows taskbar. Use Ctrl+Alt+Space if available. Tap either **Windows key** to open or close AeroDock. Type immediately to search apps. Win+E, Win+A and Win+N keep their Windows functions. Ctrl+Esc opens native Start. Preview mode leaves the Windows key unchanged.
-- Use `& "$env:LOCALAPPDATA\AeroDock\AeroDock.exe"` to reopen the installed app.
+AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
 ## Remove
 
-Choose **Exit dock**, then run
+Go to **Settings → Apps → Installed apps**, find **AeroDock**, select **… → Uninstall** and confirm. The uninstaller closes the dock, restores the taskbar, and removes its shortcuts, program files and local pins. Copy `%LOCALAPPDATA%\AeroDock\pins.txt` first if you want to save your pins.
+
+To remove it from PowerShell instead, run
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "$env:LOCALAPPDATA\AeroDock\install.ps1" -Uninstall
 ```
 
-This removes the startup shortcut, installed app, installer and local pins. Keep a copy of any pins you want. A separate AeroDock watcher restores the taskbar if the main process crashes. If both processes are ended together and the taskbar stays hidden, restart Windows Explorer from Task Manager.
+## Preview or install from local source
+
+Extract the repository ZIP and open PowerShell in its folder. Review downloaded files first. Windows may require you to unblock trusted downloaded files in Properties, subject to your organization's policy.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 -Preview
+```
+
+Preview runs above the current taskbar without installation. Click the blue Start icon or press **Ctrl+Alt+Space**. Choose **Exit dock** before installing. Omit `-Preview` to install, or replace it with `-NoStartup` to skip automatic startup. RemoteSigned applies only to the new PowerShell process.
+
+## Customize and use
+
+- Edit `%LOCALAPPDATA%\AeroDock\pins.txt` and restart AeroDock. Enter one exact app name per line. Missing apps are skipped.
+- Launch AeroDock from Windows Start. Type to search, use the arrow keys and Enter to launch, or Esc to dismiss.
+- Click a running icon to focus or minimize its window. The first matching window takes the place of its pin. Some apps use different process names and may show a second icon.
+- Right-click the dock to open the launcher. **Exit dock** restores the Windows taskbar. Use Ctrl+Alt+Space if available. Tap either **Windows key** to open or close AeroDock. Type immediately to search apps. Win+E, Win+A and Win+N keep their Windows functions. Ctrl+Esc opens native Start. Preview mode leaves the Windows key unchanged.
+- Use `& "$env:LOCALAPPDATA\AeroDock\AeroDock.exe"` to reopen the installed app.
 
 ## Windows key behavior
 
@@ -57,4 +58,7 @@ Tested on one Windows 11 x64 desktop. Try preview on each new machine, especiall
 
 Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` to compile into the local bin folder using the Windows .NET Framework C# compiler. No NuGet packages are needed.
 
+## Publishing updates
+
+The one-line installer uses the release pinned in get.ps1. After committing changes to the five build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
 
