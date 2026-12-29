@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -39,7 +39,18 @@ partial class AeroDock : Application {
     readonly DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(550)};
     readonly int own=Process.GetCurrentProcess().Id;
     Window dock, menu;
-    bool preview, hidden;
+    bool preview, hidden, released;
+    readonly DispatcherTimer visibilityTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(140)};
+    void UpdateVisibility(){
+        if(pressed!=null || popupOpen)return;
+        var active=Native.GetForegroundWindow();
+        if(active==IntPtr.Zero)return;
+        bool conceal=!menu.IsVisible && Native.CoversDock(active,own);
+        if(conceal && dock.IsVisible)dock.Hide();
+        else if(!conceal && !dock.IsVisible){
+            RefreshDock();dock.Show();
+        }
+    }
     string signature;
     IntPtr foreground;
     int index;
@@ -277,26 +288,35 @@ partial class AeroDock : Application {
         if(!test){
             if(!Native.IsWindowVisible(Native.Tray))throw new InvalidOperationException("The primary taskbar is already hidden.");
             Native.BindWindowsKey(handle);
-            Process.Start(typeof(AeroDock).Assembly.Location,"--watch "+own);
+            released=Native.HasTrayStrip(false);
+            Process.Start(typeof(AeroDock).Assembly.Location,"--watch "+own+(released?" strip":""));
             hidden=true;Native.ShowWindow(Native.Tray,0);
         }
-        timer.Tick+=(s,e)=>{if(hidden && Native.IsWindowVisible(Native.Tray))Native.ShowWindow(Native.Tray,0);RefreshDock();};
+        UpdateVisibility();
+        visibilityTimer.Tick+=(s,e)=>UpdateVisibility();
+        visibilityTimer.Start();
+        if(released)Native.SetTrayStrip(true);
+        timer.Tick+=(s,e)=>{
+            if(hidden && Native.IsWindowVisible(Native.Tray))Native.ShowWindow(Native.Tray,0);
+            if(released)Native.SetTrayStrip(true);
+            if(dock.IsVisible)RefreshDock();
+        };
         timer.Start();
     }
     protected override void OnExit(ExitEventArgs e){
         Native.ReleaseWindowsKey();
-        timer.Stop();if(hidden)Native.ShowWindow(Native.Tray,8);base.OnExit(e);
+        visibilityTimer.Stop();timer.Stop();if(hidden)Native.RestoreTray(released);base.OnExit(e);
     }
     [STAThread] public static int Main(string[] args){
-        if(args.Length==2 && args[0]=="--watch"){Native.Recover(Int32.Parse(args[1]));return 0;}
         Native.SetProcessDpiAwarenessContext(new IntPtr(-4));
+        if(args.Length>=2 && args[0]=="--watch"){Native.Recover(Int32.Parse(args[1]),args.Length==3 && args[2]=="strip");return 0;}
         bool first;
         using(var guard=new Mutex(true,@"Local\AeroDock.Main",out first)){
             if(!first)return 0;
             var app=new AeroDock{ShutdownMode=ShutdownMode.OnExplicitShutdown};
             app.Startup+=(s,e)=>app.Begin(args.Contains("--preview"));
             try{return app.Run();}
-            catch(Exception ex){if(app.hidden)Native.ShowWindow(Native.Tray,8);MessageBox.Show(ex.ToString(),"AeroDock");return 1;}
+            catch(Exception ex){if(app.hidden)Native.RestoreTray(app.released);MessageBox.Show(ex.ToString(),"AeroDock");return 1;}
         }
     }
 }

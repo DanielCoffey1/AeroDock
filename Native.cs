@@ -126,9 +126,67 @@ internal static class Native {
         catch{return null;}
     }
     internal static IntPtr Tray { get{return FindWindow("Shell_TrayWnd",null);} }
-    internal static void Recover(int pid) {
+    [StructLayout(LayoutKind.Sequential)]
+    struct Bounds {public int Left,Top,Right,Bottom;}
+    [StructLayout(LayoutKind.Sequential)]
+    struct MonitorData {public int Size;public Bounds Screen,Work;public uint Flags;}
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window,uint flags);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorData info);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Bounds rect);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,StringBuilder name,int length);
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action,uint param,ref Bounds rect,uint flags);
+    static bool Primary(out MonitorData info){
+        info=new MonitorData{Size=Marshal.SizeOf(typeof(MonitorData))};
+        return GetMonitorInfo(MonitorFromWindow(IntPtr.Zero,1),ref info);
+    }
+    internal static bool CoversDock(IntPtr window,int own){
+        if(window==IntPtr.Zero || !IsWindowVisible(window) || IsIconic(window))return false;
+        int pid,cloaked;
+        GetWindowThreadProcessId(window,out pid);
+        if(pid==own || (DwmGetWindowAttribute(window,14,out cloaked,4)==0 && cloaked!=0))return false;
+        var cls=new StringBuilder(128);
+        GetClassName(window,cls,cls.Capacity);
+        switch(cls.ToString()){
+            case "Progman":case "WorkerW":case "Shell_TrayWnd":case "Shell_SecondaryTrayWnd":return false;
+        }
+        if(IsZoomed(window) && MonitorFromWindow(window,0)==MonitorFromWindow(IntPtr.Zero,1))return true;
+        MonitorData monitor;Bounds r;
+        if(!Primary(out monitor) || !GetWindowRect(window,out r))return false;
+        var m=monitor.Screen;
+        return r.Left<=m.Left+2 && r.Top<=m.Top+2 && r.Right>=m.Right-2 && r.Bottom>=m.Bottom-2;
+    }
+
+    // Only release the bottom strip belonging to the primary taskbar. Do not
+    // persist work area changes or alter the user's taskbar auto-hide setting.
+    internal static bool HasTrayStrip(bool released){
+        MonitorData m;Bounds bar;
+        if(!Primary(out m) || !GetWindowRect(Tray,out bar))return false;
+        return bar.Left==m.Screen.Left && bar.Right==m.Screen.Right && bar.Bottom==m.Screen.Bottom &&
+            bar.Top<m.Screen.Bottom-2 && bar.Top>m.Screen.Top &&
+            m.Work.Bottom==(released?m.Screen.Bottom:bar.Top);
+    }
+    internal static void SetTrayStrip(bool release){
+        MonitorData m;Bounds bar;
+        if(!HasTrayStrip(!release) || !Primary(out m) || !GetWindowRect(Tray,out bar))return;
+        m.Work.Bottom=release?m.Screen.Bottom:bar.Top;
+        // Broadcasting on release prompts Explorer to reclaim the strip.
+        // Notify maximized apps directly and broadcast normally on restore.
+        if(!SystemParametersInfo(47,0,ref m.Work,release?0u:2u) || !release)return;
+        EnumWindows((window,param)=>{
+            if(IsWindowVisible(window) && IsZoomed(window) && !IsIconic(window) &&
+               MonitorFromWindow(window,0)==MonitorFromWindow(IntPtr.Zero,1))
+                PostMessage(window,0x1A,new IntPtr(47),IntPtr.Zero);
+            return true;
+        },IntPtr.Zero);
+    }
+    internal static void RestoreTray(bool released){
+        if(released)SetTrayStrip(false);
+        ShowWindow(Tray,8);
+    }
+    internal static void Recover(int pid,bool released) {
         try {using(var process=Process.GetProcessById(pid)) process.WaitForExit();}
         catch(ArgumentException){}
-        ShowWindow(Tray,8);
+        RestoreTray(released);
     }
 }
