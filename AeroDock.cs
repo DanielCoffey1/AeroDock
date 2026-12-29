@@ -16,14 +16,15 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
 
 partial class AeroDock : Application {
     class Item {
-        public string Name, Id;
+        public string Name, Id, Target;
         public dynamic ShellItem;
         public ImageSource Image;
         public IntPtr Handle;
+        public bool LocalExe;
         public ImageSource Picture() {
             return Image ?? (Image=Native.Icon("shell:AppsFolder\\"+Id));
         }
@@ -94,7 +95,11 @@ partial class AeroDock : Application {
             try {
                 string name=app.Name, id=app.Path;
                 if(!String.IsNullOrWhiteSpace(name) && !String.IsNullOrEmpty(id))
-                    apps.Add(new Item{Name=name,Id=id,ShellItem=app});
+                {
+                    string target=null;
+                    try{target=app.ExtendedProperty("System.Link.TargetParsingPath") as string;}catch{}
+                    apps.Add(new Item{Name=name,Id=id,ShellItem=app,Target=target});
+                }
             } catch(System.Runtime.InteropServices.COMException){}
         }
         apps.Sort((a,b)=>String.Compare(a.Name,b.Name,true));
@@ -110,6 +115,9 @@ partial class AeroDock : Application {
             if(name.Length==0 || name.StartsWith("#"))continue;
             var a=apps.FirstOrDefault(x=>x.Id==name || String.Equals(x.Name,name,StringComparison.OrdinalIgnoreCase) ||
                 (name=="File Explorer" && x.Id=="Microsoft.Windows.Explorer"));
+            if(a==null && name.StartsWith("exe:",StringComparison.Ordinal)){
+                a=LocalProgram(name.Substring(4));if(a!=null && !apps.Contains(a))apps.Add(a);
+            }
             if(a!=null && !pins.Contains(a))pins.Add(a);
         }
     }
@@ -189,13 +197,14 @@ partial class AeroDock : Application {
         if(query.Text=="")Filter();else query.Clear();
         menu.Show();Native.SetForegroundWindow(new WindowInteropHelper(menu).Handle);menu.Activate();query.Focus();
     }
-    void AddButton(FrameworkElement icon,string name,Action click,bool running,bool active){
+    void AddButton(FrameworkElement icon,string name,Action click,bool running,bool active,Slot slot=null){
         var grid=new Grid{Width=iconSize+gap,Height=iconSize+22};
         grid.Children.Add(icon);
         if(running)grid.Children.Add(new Border{Background=active?Brushes.Wheat:Shade(135),Width=active?16:6,Height=3,
             CornerRadius=new CornerRadius(2),VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,2)});
         var box=ActionBox(grid,click,name);
         if(active){box.Background=Shade(16);box.MouseLeave+=(s,e)=>box.Background=Shade(16);}
+        if(slot!=null)WireSlot(box,slot,click);
         strip.Children.Add(box);
     }
     List<Item> WindowsList(){
@@ -215,6 +224,7 @@ partial class AeroDock : Application {
         return result.OrderBy(a=>a.Handle.ToInt64()).ToList();
     }
     void RefreshDock(){
+        if(pressed!=null || popupOpen)return;
         var fg=Native.GetForegroundWindow();
         int pid;Native.GetWindowThreadProcessId(fg,out pid);
         if(pid!=own)foreground=fg;
@@ -226,23 +236,17 @@ partial class AeroDock : Application {
         strip.Children.Clear();
         var logo=new UniformGridLogo{Width=iconSize+1,Height=iconSize+1};
         AddButton(logo,"Apps   Ctrl + Alt + Space",Toggle,false,false);
-        var items=new List<Item>();
-        foreach(var pin in pins){
-            string id=pin.Id=="Microsoft.Windows.Explorer"?"explorer":pin.Name;
-            var win=windows.FirstOrDefault(a=>String.Equals(a.Id,id,StringComparison.OrdinalIgnoreCase));
-            if(win==null)items.Add(pin);
-            else{windows.Remove(win);win.Image=pin.Picture();items.Add(win);}
-        }
-        if(showRunning)items.AddRange(windows);
-        foreach(var a in items){
+        visibleSlots=Arrange(windows);
+        foreach(var slot in visibleSlots){
+            var a=slot.Window??slot.App;
             var h=a.Handle;
-            if(h!=IntPtr.Zero && a.Image==null)a.Image=Native.WindowIcon(h);
-            AddButton(Picture(a,iconSize),a.Name,()=>{
+            if(h!=IntPtr.Zero && slot.App==null)a.Image=Native.WindowIcon(h);
+            AddButton(Picture(slot.App??a,iconSize),a.Name,()=>{
                 if(h==IntPtr.Zero){Open(a);return;}
                 if(foreground==h && !Native.IsIconic(h)){Native.ShowWindow(h,6);return;}
                 if(Native.IsIconic(h))Native.ShowWindow(h,9);
                 Native.SetForegroundWindow(h);
-            },h!=IntPtr.Zero,h!=IntPtr.Zero && h==foreground);
+            },h!=IntPtr.Zero,h!=IntPtr.Zero && h==foreground,slot);
         }
         dock.Height=iconSize+24;
         dock.Width=Math.Min(SystemParameters.PrimaryScreenWidth,strip.Children.Count*(iconSize+gap)+14);
@@ -263,6 +267,7 @@ partial class AeroDock : Application {
         dock.Height=48;dock.ShowActivated=false;
         dock.Closed+=(s,e)=>Shutdown();
         dock.MouseRightButtonUp+=(s,e)=>ShowPreferences();
+        dock.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape && pressed!=null){e.Handled=true;FinishDrag(false);}};
         RefreshDock();dock.Show();
         var handle=new WindowInteropHelper(dock).Handle;
         HwndSource.FromHwnd(handle).AddHook(delegate(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool handled){

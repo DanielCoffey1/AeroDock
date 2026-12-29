@@ -21,6 +21,5 @@ try {
         $writer.Write($png.ToArray())
     } finally {$writer.Dispose()}
 } finally {$graphics.Dispose(); $bitmap.Dispose(); $png.Dispose()}
-& "$fx\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ "/win32icon:$Destination\AeroDock.ico" "/out:$Destination\AeroDock.exe" "/lib:$fx\WPF" /r:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,System.Xaml.dll,System.Drawing.dll,Microsoft.CSharp.dll "$PSScriptRoot\Native.cs" "$PSScriptRoot\AeroDock.cs" "$PSScriptRoot\Settings.cs"
+& "$fx\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ "/win32icon:$Destination\AeroDock.ico" "/out:$Destination\AeroDock.exe" "/lib:$fx\WPF" /r:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,System.Xaml.dll,System.Drawing.dll,Microsoft.CSharp.dll "$PSScriptRoot\Native.cs" "$PSScriptRoot\AeroDock.cs" "$PSScriptRoot\Settings.cs" "$PSScriptRoot\DockActions.cs"
 if ($LASTEXITCODE) {throw 'AeroDock compilation failed.'}
-

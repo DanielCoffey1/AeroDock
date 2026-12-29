@@ -12,7 +12,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads five files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads six files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -38,7 +38,11 @@ Preview runs above the current taskbar without installation. Click the blue Star
 
 ## Customize and use
 
-**Right-click the dock** or choose **Dock settings** in the launcher. You can also press **Ctrl+,** while the launcher is open.
+**Drag an app icon left or right** to move it. Pinned apps keep their relative order after restart. Unpinned windows can move without becoming pinned, and their positions last while they stay open in this session. Start stays on the left. Release outside the dock to cancel.
+
+**Right-click an app** and select **Pin to dock** or **Unpin from dock**. Unpinning keeps the app open. If a window has no identifiable launcher, **Choose app to pin** opens the app picker. Some standalone programs are pinned by their local executable path and open without command-line arguments.
+
+Right-click Start or the dock background for settings, or choose **Dock settings** from an app’s menu or the launcher. You can also press **Ctrl+,** while the launcher is open.
 
 - Search under **Find apps**, then select **Pin**. Use the arrows to reorder pinned apps, or **Unpin** to remove one. Unpinned running windows remain visible until closed unless you turn off **Show unpinned running apps**.
 - Adjust icon size, spacing and background darkness. Changes apply and save immediately. **Reset** restores appearance defaults and leaves pins alone.
@@ -65,4 +69,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the five build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the six build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.

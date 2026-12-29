@@ -96,7 +96,7 @@ partial class AeroDock {
         }
     }
     bool SavePins(){
-        return SaveLines(pinFile,pins.Select(a=>apps.Count(b=>b.Name==a.Name)>1 || a.Name.StartsWith("#")?a.Id:a.Name));
+        return SaveLines(pinFile,pins.Select(a=>a.LocalExe?"exe:"+a.Id:apps.Count(b=>b.Name==a.Name)>1 || a.Name.StartsWith("#")?a.Id:a.Name));
     }
     void Redraw(){signature=null;RefreshDock();}
     void SaveAppearance(){
@@ -107,7 +107,7 @@ partial class AeroDock {
         var before=pins.ToArray();
         change();
         if(!SavePins()){pins.Clear();pins.AddRange(before);}
-        Redraw();RenderLists();
+        sessionOrder.Clear();Redraw();if(pinnedList!=null)RenderLists();
     }
     static SolidColorBrush Ink(string hex){return new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));}
     static TextBlock Heading(string title,int size){
