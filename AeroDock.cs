@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.15.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.16.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -314,11 +314,22 @@ partial class AeroDock : Application {
         Native.SetProcessDpiAwarenessContext(new IntPtr(-4));
         if(args.Length>=2 && args[0]=="--shell-view")return ShellWindow.Run(args);
         if(args.Length>=2 && args[0]=="--watch"){Native.Recover(Int32.Parse(args[1]),args.Length==3 && args[2]=="strip");return 0;}
+        string target=null;
+        try{
+            if(args.Length==1 && (args[0]=="--default-folders" || args[0]=="--restore-folders")){
+                SetDefaults(args[0]=="--default-folders");return 0;
+            }
+            if(args.Length==2 && args[0]=="--open-folder")target=FolderPath(args[1]);
+        }catch(Exception){return 2;}
         bool first;
         using(var guard=new Mutex(true,@"Local\AeroDock.Main",out first)){
-            if(!first)return 0;
+            if(!first)return target==null?0:ForwardFolder(target);
             var app=new AeroDock{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-            app.Startup+=(s,e)=>app.Begin(args.Contains("--preview"));
+            app.Startup+=(s,e)=>{
+                app.ListenFolders();
+                app.Begin(args.Contains("--preview"));
+                if(target!=null)app.OpenLocation(target);
+            };
             try{return app.Run();}
             catch(Exception ex){if(app.hidden)Native.RestoreTray(app.released);MessageBox.Show(ex.ToString(),"AeroDock");return 1;}
         }

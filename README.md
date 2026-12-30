@@ -14,7 +14,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads twenty-one files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads twenty-three files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -50,7 +50,7 @@ Open **AeroFiles** from the launcher, the folder pin or **Win+E**. The existing 
 - **Ctrl+T** opens a Home tab, **Ctrl+Tab** switches tabs and **Ctrl+W** closes one. Right-click a folder to open it in a new tab.
 - **Ctrl+F** searches the shared index across local drives. Right-click a result to show its containing folder. **Esc** clears the search. During indexing, results may be incomplete.
 - Use **Ctrl+C/X/V** to copy, cut and paste. Dragging files from Explorer onto the list offers to copy them to the displayed folder. **Ctrl+Shift+N** creates a folder. **F2** renames one item. **Delete** asks for confirmation. Windows may permanently delete items where recycling is unavailable. Let transfers finish before exiting or updating AeroDock.
-- The **Explorer** button opens Windows File Explorer for the current location or selection. Use it for shell extensions, very long paths or advanced operations. Windows folder associations remain unchanged. Win+E returns to Windows when AeroDock exits.
+- The **Explorer** button opens Windows File Explorer for the current location or selection. Use it for shell extensions, very long paths or advanced operations. Folder routing is optional. Win+E returns to Windows when AeroDock exits.
 
 ### Everyday file management
 
@@ -58,7 +58,7 @@ Open **AeroFiles** from the launcher, the folder pin or **Win+E**. The existing 
 - Right-click a tab to duplicate it, open its path in the other pane or close other tabs. Middle-click closes a tab. **Ctrl+Shift+T** restores the last closed tab in that pane.
 - Open **Search options** with the funnel or **Ctrl+Shift+F**. Search the local index (top 60) or walk the current local folder tree (first 500). Choose files, folders or both, and enter an extension such as `pdf` or `tar.gz`. Type `*` for all matching names. Tree search skips linked and system folders. Press **F5** to refresh. Filters stay active in that pane until reset.
 - **View → Sort by** works in icon, list and details layouts. Use **View** to toggle hidden entries in folder listings. System entries remain excluded. **Details pane** or **Alt+Shift+D** shows selection information. Selected sizes exclude folder contents and items without known sizes.
-- The sidebar shows free space on local disks and shortcuts for mapped drives. **Recycle Bin** opens the Windows shell for recovery. Mapped drives are excluded from automatic indexing.
+- The sidebar shows free space on local disks and shortcuts for mapped drives. **Recycle Bin** opens a themed tab with filtering, sortable deleted items, original folders, dates, multi-select restore, permanent deletion and Empty Recycle Bin. Right-click for properties. F5 refreshes the list. Windows handles recovery and may show confirmation or conflict dialogs. Empty applies to every drive even when filtering. Mapped drives are excluded from automatic indexing.
 - Right-click a selection for **Copy full paths** (**Ctrl+Shift+C**), **Open with**, **Properties** (**Alt+Enter**) or **New text document**. Split view adds **Copy to other pane** and **Move to other pane**. Dropping onto a folder copies into that folder after confirmation.
 - Select multiple items in one folder and press **F2** to preview and apply numbered names in display order. File extensions are retained. A conflict stops the batch, and a failed rename triggers an attempt to restore earlier names.
 
@@ -140,7 +140,7 @@ While running in installed mode, AeroDock uses a Windows keyboard hook to distin
 
 ## Scope
 
-AeroFiles leaves Explorer and Windows folder associations intact. Windows hosts native device, extension and recovery features. Use File Explorer for any unsupported shell extensions or locations. File operations use your current permissions.
+In AeroDock Settings, enable **Open Windows folders and drives in AeroFiles by default** to route normal shell folder opens to AeroFiles for this account. External folders open in a new tab when another location is active. Opening a folder after exiting AeroDock starts AeroDock again. Clear the box to restore previous defaults. Uninstall also restores them. If needed, run `& "$env:LOCALAPPDATA\AeroDock\AeroDock.exe" --restore-folders` in PowerShell. Explorer remains installed. Virtual locations, file pickers, navigation inside Explorer and programs requesting Explorer directly can still use Windows. Windows hosts native device, extension and recovery features. Use File Explorer for any unsupported shell extensions or locations. File operations use your current permissions.
 
 This is a standalone approximation of the DockLike and Down Aero appearance. It uses the Windows Apps folder for applications and its own index for local name matches. It does not provide web search, tray flyouts, jump lists or taskbar previews. The primary taskbar is hidden as a whole, including its tray. Secondary taskbars are unchanged. The dock hides when the foreground window is maximized on the primary display or covers it in fullscreen, including borderless games. It returns when you switch to a smaller window or the desktop. Tap the Windows key to open AeroDock while hidden. In installed mode, AeroDock temporarily releases the primary taskbar’s reserved bottom strip when Windows exposes a matching work area. The exit handler and recovery process restore it. If an already maximized app keeps the old gap, restore and maximize that window once. Acrylic and rounding can vary by system build and transparency settings. Window effects use Windows composition APIs including the undocumented SetWindowCompositionAttribute.
 
@@ -152,4 +152,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the twenty-one build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the twenty-three build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.

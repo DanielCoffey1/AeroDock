@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$Preview,[switch]$NoStartup,[switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
-$version = '1.15.0'
+$version = '1.16.0'
 $dest = Join-Path $env:LOCALAPPDATA 'AeroDock'
 $exe = Join-Path $dest 'AeroDock.exe'
 $installer = Join-Path $dest 'install.ps1'
@@ -62,6 +62,10 @@ if ((Test-Path $key) -and (Get-ItemProperty $key).InstallLocation -ne $dest) {
     throw 'A different AeroDock installation is registered.'
 }
 if ($Uninstall) {
+    if (Test-Path -LiteralPath $exe) {
+        $restore = Start-Process -FilePath $exe -ArgumentList '--restore-folders' -WindowStyle Hidden -PassThru -Wait
+        if ($restore.ExitCode) {throw 'Unable to restore folder defaults. AeroDock has been left installed.'}
+    }
     Stop-InstalledDock
     Set-DockLink $startup $false
     Set-DockLink $menu $false

@@ -205,6 +205,15 @@ partial class AeroDock {
         indexLabel=Label(fileIndex.Status,13);
         Place(indexing,Command("Rebuild index","Refresh all local file and folder names",()=>fileIndex.Rebuild()),Dock.Right);
         indexing.Children.Add(indexLabel);Place(body,indexing,Dock.Top);
+        var folders=new CheckBox{Content="Open Windows folders and drives in AeroFiles by default",
+            Margin=new Thickness(6,0,0,14),Foreground=Brushes.White,IsChecked=folderClasses.All(FolderDefault),
+            IsEnabled=String.Equals(executable,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AeroDock","AeroDock.exe"),StringComparison.OrdinalIgnoreCase)};
+        folders.Click+=(s,e)=>{
+            try{SetDefaults(folders.IsChecked==true);}
+            catch(Exception ex){MessageBox.Show(preferences,ex.Message,"Folder defaults");}
+            folders.IsChecked=folderClasses.All(FolderDefault);
+        };
+        Place(body,folders,Dock.Top);
         var columns=new UniformGrid{Rows=1,Columns=2};body.Children.Add(columns);
         pinnedList=new StackPanel();catalogList=new StackPanel();
         searchBox=new TextBox{Background=Shade(18),BorderThickness=new Thickness(0),Foreground=Brushes.White,CaretBrush=Brushes.White,
@@ -231,7 +240,7 @@ partial class AeroDock {
         }
         preferences=Glass("AeroDock Settings",root);
         preferences.Width=Math.Min(850,SystemParameters.PrimaryScreenWidth-16);
-        preferences.Height=Math.Min(638,dock.Top-30);
+        preferences.Height=Math.Min(674,dock.Top-30);
         preferences.Left=(SystemParameters.PrimaryScreenWidth-preferences.Width)/2;
         preferences.Top=Math.Max(0,(dock.Top-preferences.Height)/2);
         top.MouseLeftButtonDown+=(s,e)=>{if(e.LeftButton==MouseButtonState.Pressed)preferences.DragMove();};

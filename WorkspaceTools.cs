@@ -193,10 +193,7 @@ partial class AeroDock {
                 }
                 button.Content=group;side.Children.Add(button);
             }
-            var bin=Command("Recycle Bin","Open Windows Recycle Bin",()=>{
-                try{WindowsView("bin");}
-                catch(Exception ex){status.Text=ex.Message;}
-            });
+            var bin=Command("Recycle Bin","View deleted items in AeroFiles",OpenBin,InBin);
             bin.Margin=new Thickness(0,10,0,0);side.Children.Add(bin);
         }
         readonly StackPanel information=new StackPanel{Width=192,Margin=new Thickness(12,0,0,0)};

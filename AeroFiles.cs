@@ -44,8 +44,8 @@ partial class AeroDock {
             var top=new DockPanel{Margin=new Thickness(18,12,18,0)};
             Place(top,Heading("AeroFiles",20),Dock.Left);
             split=Command("Split view","Toggle split view   F3",ToggleSplit,true);Place(top,split,Dock.Right);
-            Place(top,Command("Preview","Quick preview   Space",()=>Active.PreviewFile()),Dock.Right);
-            Place(top,Command("Details pane","Show selection details   Alt+Shift+D",()=>Active.ShowInformation()),Dock.Right);
+            Place(top,Command("Preview","Quick preview   Space",()=>{if(!Active.InBin)Active.PreviewFile();}),Dock.Right);
+            Place(top,Command("Details pane","Show selection details   Alt+Shift+D",()=>{if(!Active.InBin)Active.ShowInformation();}),Dock.Right);
             Place(top,TransferQueue.ButtonFor(this),Dock.Right);
             var hint=Label("Space to preview   •   F3 to split",12);hint.Foreground=Ink("#A1B8CD");
             hint.Margin=new Thickness(22,0,0,0);top.Children.Add(hint);Place(root,top,Dock.Top);
@@ -101,7 +101,7 @@ partial class AeroDock {
     sealed partial class Pane : UserControl {
         readonly Browser host;
         ScrollViewer sidebar;
-        internal void FocusList(){Listing.Focus();}
+        internal void FocusList(){if(InBin)binList.Focus();else Listing.Focus();}
         internal void Mark(bool dual,bool active){
             sidebar.Visibility=dual?Visibility.Collapsed:Visibility.Visible;
             BorderThickness=new Thickness(0,2,0,0);BorderBrush=dual && active?Ink("#85D7FF"):Brushes.Transparent;
@@ -285,7 +285,8 @@ partial class AeroDock {
             AddMoreActions(menu);NativeTools(menu);
             tiles.ContextMenu=menu;
             WorkspaceOptions();inspector.Content=information;Place(body,inspector,Dock.Right);
-            surface.Children.Add(grid);surface.Children.Add(tiles);body.Children.Add(surface);
+            surface.Children.Add(grid);surface.Children.Add(tiles);var views=new Grid();views.Children.Add(surface);body.Children.Add(views);
+            ordinary=new FrameworkElement[]{nav,tools,foot,viewButton,surface};
             SetView(5,false);
             address.KeyDown+=(s,e)=>{if(e.Key==Key.Enter){Visit(Environment.ExpandEnvironmentVariables(address.Text.Trim().Trim('"')));e.Handled=true;}};
             search.TextChanged+=(s,e)=>{prompt.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;
@@ -355,6 +356,8 @@ partial class AeroDock {
         internal void Visit(string path,string select=null){
             try{
                 if(String.IsNullOrWhiteSpace(path))return;
+                if(path==BinPath){OpenBin();return;}
+                if(InBin){NewPage(Path.GetFullPath(path));return;}
                 
                 if(!Path.IsPathRooted(path) && Current!=null)path=Path.Combine(Current.Path,path);
                 path=Path.GetFullPath(path);
@@ -404,6 +407,11 @@ partial class AeroDock {
         }
         async void LoadRows(string select=null,bool typing=false,bool refresh=false){
             Cancel();Unwatch();stale=false;
+            BinLayout();
+            if(InBin){
+                Listing.ItemsSource=null;inspector.Visibility=Visibility.Collapsed;
+                Tabs();Sidebar();LoadBin();return;
+            }
             var request=loading=new CancellationTokenSource();var token=request.Token;
             string path=Current.Path,term=Current.Term.Trim();
             bool find=Searching;revision=names.Version;
@@ -571,6 +579,17 @@ partial class AeroDock {
         internal void Keys(object sender,KeyEventArgs e){
             var key=e.Key==Key.System?e.SystemKey:e.Key;
             var mods=Keyboard.Modifiers;
+            if(InBin){
+                if(key==Key.F5)LoadBin();
+                else if(key==Key.Delete && !binSearch.IsKeyboardFocusWithin)BinAction("delete");
+                else if(mods==ModifierKeys.Control && key==Key.F){binSearch.Focus();binSearch.SelectAll();}
+                else if(mods==ModifierKeys.Control && key==Key.W)ClosePage(Current);
+                else if(mods==ModifierKeys.Control && key==Key.T)NewPage(Home);
+                else if(mods==(ModifierKeys.Control|ModifierKeys.Shift) && key==Key.T)RestoreTab();
+                else if(mods==ModifierKeys.Control && key==Key.Tab)Switch(pages[(pages.IndexOf(Current)+1)%pages.Count]);
+                else return;
+                e.Handled=true;return;
+            }
             if(mods==(ModifierKeys.Control|ModifierKeys.Shift) && key>=Key.D1 && key<=Key.D6)SetView((int)key-(int)Key.D1);
             else if(mods==ModifierKeys.Control && key==Key.L){address.Focus();address.SelectAll();}
             else if(mods==(ModifierKeys.Control|ModifierKeys.Shift) && key==Key.F)ConfigureSearch(filterControl);
