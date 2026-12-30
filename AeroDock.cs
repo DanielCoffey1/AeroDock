@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.8.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.9.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -45,7 +45,7 @@ partial class AeroDock : Application {
         if(pressed!=null || popupOpen)return;
         var active=Native.GetForegroundWindow();
         if(active==IntPtr.Zero)return;
-        bool conceal=!menu.IsVisible && Native.CoversDock(active,own);
+        bool conceal=!menu.IsVisible && Native.CoversDock(active,browser!=null && new WindowInteropHelper(browser).Handle==active?-1:own);
         if(conceal && dock.IsVisible)dock.Hide();
         else if(!conceal && !dock.IsVisible){
             RefreshDock();dock.Show();
@@ -99,6 +99,7 @@ partial class AeroDock : Application {
         };
         return w;
     }
+    bool explicitExplorer;
     void Catalog() {
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
         dynamic folder=shell.NameSpace("shell:AppsFolder");
@@ -113,6 +114,8 @@ partial class AeroDock : Application {
                 }
             } catch(System.Runtime.InteropServices.COMException){}
         }
+        filesApp.Image=Native.Icon("shell:AppsFolder\\Microsoft.Windows.Explorer")??Native.Icon(Browser.Home);
+        apps.Add(filesApp);
         apps.Sort((a,b)=>String.Compare(a.Name,b.Name,true));
         LoadPreferences();
         var imported=WindowsPins();
@@ -124,6 +127,7 @@ partial class AeroDock : Application {
         foreach(string line in File.ReadAllLines(pinFile)){
             string name=line.Trim();
             if(name.Length==0 || name.StartsWith("#"))continue;
+            if(name=="native:explorer"){explicitExplorer=true;name="Microsoft.Windows.Explorer";}
             var a=apps.FirstOrDefault(x=>x.Id==name || String.Equals(x.Name,name,StringComparison.OrdinalIgnoreCase) ||
                 (name=="File Explorer" && x.Id=="Microsoft.Windows.Explorer"));
             if(a==null && name.StartsWith("exe:",StringComparison.Ordinal)){
@@ -225,8 +229,9 @@ partial class AeroDock : Application {
         if(pressed!=null || popupOpen)return;
         var fg=Native.GetForegroundWindow();
         int pid;Native.GetWindowThreadProcessId(fg,out pid);
-        if(pid!=own)foreground=fg;
+        if(pid!=own || (browser!=null && new WindowInteropHelper(browser).Handle==fg))foreground=fg;
         var windows=WindowsList();
+        if(browser!=null)windows.Add(new Item{Handle=new WindowInteropHelper(browser).Handle,Name="AeroFiles",Id=filesApp.Id});
         string key=foreground+"|"+SystemParameters.PrimaryScreenWidth+"|"+SystemParameters.PrimaryScreenHeight+"|"+
             String.Join("|",windows.Select(a=>a.Handle+":"+a.Name));
         if(key==signature)return;
@@ -259,7 +264,11 @@ partial class AeroDock : Application {
         }
     }
     void Begin(bool test){
-        preview=test;Catalog();MakeMenu();
+        preview=test;Catalog();
+        // Reuse the existing folder slot without writing to the user's pin file on startup.
+        var folder=pins.FindIndex(a=>a.Id=="Microsoft.Windows.Explorer");
+        if(folder>=0 && !explicitExplorer && !pins.Contains(filesApp))pins[folder]=filesApp;
+        MakeMenu();
         var fit=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,Child=strip};
         dock=Glass("AeroDock",new Border{Child=fit,Padding=new Thickness(7,1,7,1),Background=dockBrush});
         dock.Height=48;dock.ShowActivated=false;
@@ -269,6 +278,7 @@ partial class AeroDock : Application {
         RefreshDock();dock.Show();
         var handle=new WindowInteropHelper(dock).Handle;
         HwndSource.FromHwnd(handle).AddHook(delegate(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool handled){
+            if(msg==Native.OpenFiles){handled=true;Dispatcher.BeginInvoke(new Action(()=>ShowFiles()));}
             if(msg==0x312 || msg==Native.ToggleLauncher){handled=true;Dispatcher.BeginInvoke(new Action(Toggle));}return IntPtr.Zero;
         });
         Native.RegisterHotKey(handle,1,0x4003,32);

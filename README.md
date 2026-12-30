@@ -1,5 +1,7 @@
 # AeroDock
 
+AeroFiles, a tabbed file manager, is included in the same app and installer. Press **Win+E** while AeroDock is running to open it.
+
 A centered Windows 11 dock and a translucent launcher for apps, settings, files and folders. Search filters the same panel as you type. The dock shows pinned apps and open windows with running indicators. Its background resizes with the icons.
 
 AeroDock runs separately from Explorer. It hides the primary Windows taskbar while active and restores it on exit. It requires neither Windhawk nor administrator access. It does not install or change Windhawk mods.
@@ -12,7 +14,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads nine files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads ten files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -36,12 +38,22 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 -Pre
 
 Preview runs above the current taskbar without installation. Click the blue Start icon or press **Ctrl+Alt+Space**. Choose **Exit dock** before installing. Omit `-Preview` to install, or replace it with `-NoStartup` to skip automatic startup. RemoteSigned applies only to the new PowerShell process.
 
+## AeroFiles
+
+Open **AeroFiles** from the launcher, the folder pin or **Win+E**. The existing File Explorer pin takes you to AeroFiles on upgrade. You can pin Windows File Explorer separately in Dock settings. AeroFiles shares the AeroDock process and filename index. Closing its window leaves the dock running.
+
+- Use the sidebar to browse common folders and drives. **Ctrl+L** focuses the path bar, **Alt+Left/Right** goes back or forward, **Alt+Up** goes up a level and **F5** reloads the folder. Select a column heading to sort. Directory listings load in the background and the grid reuses rows as you scroll.
+- **Ctrl+T** opens a Home tab, **Ctrl+Tab** switches tabs and **Ctrl+W** closes one. Right-click a folder to open it in a new tab.
+- **Ctrl+F** searches the shared index across local drives. Right-click a result to show its containing folder. **Esc** clears the search. During indexing, results may be incomplete.
+- Use **Ctrl+C/X/V** to copy, cut and paste. Dragging files from Explorer onto the list offers to copy them to the displayed folder. **Ctrl+Shift+N** creates a folder. **F2** renames one item. **Delete** asks for confirmation. Windows may permanently delete items where recycling is unavailable. Let transfers finish before exiting or updating AeroDock.
+- The **Explorer** button opens Windows File Explorer for the current location or selection. Use it for shell extensions, very long paths or advanced operations. Windows folder associations remain unchanged. Win+E returns to Windows when AeroDock exits.
+
 ## Search and power
 
 Press the **Windows key** and type a name. **All** includes local files and folders after two characters. Choose **Files** or **Folders** to start with one character. Use **Ctrl+Tab** to cycle through filters and **↑/↓** to select a result.
 
-- **Enter** opens an app, setting, folder or common document. **Ctrl+Enter** or the button on a file or folder row shows the selected item in File Explorer.
-- Programs, scripts and unrecognized file types found as files are shown in Explorer. Installed app results still launch normally.
+- **Enter** opens an app, setting, folder or common document. **Ctrl+Enter** or the button on a file or folder row shows the selected item in AeroFiles.
+- Programs, scripts and unrecognized file types found as files are shown in AeroFiles. Installed app results still launch normally.
 - AeroDock builds its own index of file and folder names on ready local drive letters, including connected USB drives. It skips network drives, unreadable locations, system-marked items and reparse points such as junctions and some cloud placeholders. Hidden files can appear.
 - The first background scan can take time. Results appear as it progresses. Searches match names in memory and show up to 60 local results. AeroDock watches for changes, checks for drive connections every few seconds and refreshes at startup and every six hours. Changes can take longer on drives without notifications, which trigger a refresh every ten minutes. Choose **Dock settings → Rebuild index** for a fresh scan. Previous matches may remain visible during a refresh.
 - The cache at `%LOCALAPPDATA%\AeroDock\names.idx` contains names, paths, file or folder flags and drive identifiers. Windows encrypts it for your account. It stays on this PC and is refreshed after a scan and periodically as names change. Preview mode keeps the index in memory only. AeroDock does not index file contents or save your searches.
@@ -66,12 +78,12 @@ Right-click Start or the dock background for settings, or choose **Dock settings
 - Updates keep existing AeroDock pins. To replace them, select **Import Windows pins** and review the proposed list. This is a one-time copy. AeroDock does not change the Windows taskbar pin list or sync later changes automatically.
 - Launch AeroDock from Windows Start. Type to search, use the arrow keys and Enter to launch, or Esc to dismiss.
 - Click a running icon to focus or minimize its window. The first matching window takes the place of its pin. Some apps use different process names and may show a second icon.
-- Click the blue Start icon to open the launcher. **Exit dock** restores the Windows taskbar. Use Ctrl+Alt+Space if available. Tap either **Windows key** to open or close AeroDock. Type immediately to search apps. Win+E, Win+A and Win+N keep their Windows functions. Ctrl+Esc opens native Start. Preview mode leaves the Windows key unchanged.
+- Click the blue Start icon to open the launcher. **Exit dock** restores the Windows taskbar. Use Ctrl+Alt+Space if available. Tap either **Windows key** to open or close AeroDock. Type immediately to search apps. Win+E opens AeroFiles. Win+A and Win+N keep their Windows functions. Ctrl+Esc opens native Start. Preview mode leaves the Windows key unchanged.
 - Use `& "$env:LOCALAPPDATA\AeroDock\AeroDock.exe"` to reopen the installed app.
 
 ## Windows key behavior
 
-While running in installed mode, AeroDock uses a Windows keyboard hook to distinguish a single Windows key tap from a keyboard shortcut. It tracks only the held Windows key and whether a combination occurred. It does not log or transmit keystrokes. On a solo tap it sends a brief Ctrl press and releases Win to suppress the native menu. Exiting restores normal Windows key behavior. Other keyboard remappers or elevated apps may interfere.
+While running in installed mode, AeroDock uses a Windows keyboard hook to distinguish a single Windows key tap from a keyboard shortcut. It recognizes Win+E for AeroFiles and passes other combinations through. It does not log or transmit keystrokes. On a solo tap it sends a brief Ctrl press and releases Win to suppress the native menu. Exiting restores normal Windows key behavior. Other keyboard remappers or elevated apps may interfere.
 
 ## Scope
 
@@ -85,4 +97,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the nine build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the ten build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.

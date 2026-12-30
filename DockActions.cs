@@ -41,6 +41,7 @@ partial class AeroDock {
         }catch{return null;}
     }
     Item Resolve(Item win){
+        if(win.Id==filesApp.Id)return filesApp;
         if(win.Id=="explorer")return apps.FirstOrDefault(x=>x.Id=="Microsoft.Windows.Explorer");
         string path=null;
         int pid;Native.GetWindowThreadProcessId(win.Handle,out pid);

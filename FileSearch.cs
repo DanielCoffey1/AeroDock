@@ -23,9 +23,11 @@ partial class AeroDock {
     }
     void Open(Item item,bool reveal=false){
         try{
+            if(item==filesApp){ShowFiles();return;}
             if(item.Local){
                 if(!File.Exists(item.Id) && !Directory.Exists(item.Id) && item.Id.Length<260)throw new IOException("This item has moved or is no longer available.");
-                if(reveal || !Direct(item))Reveal(item.Id);
+                if(reveal || !Direct(item))ShowFiles(Path.GetDirectoryName(item.Id),item.Id);
+                else if(item.Folder)ShowFiles(item.Id);
                 else Process.Start(new ProcessStartInfo(item.Id){UseShellExecute=true});
             }else if(item.Keywords!=null)Process.Start(new ProcessStartInfo(item.Id){UseShellExecute=true});
             else item.ShellItem.InvokeVerb();
@@ -80,7 +82,7 @@ partial class AeroDock {
                 if(offset>0)scroll.ScrollToVerticalOffset(offset);
             }
             note.Text=(files.Count==60?"Top 60":"Local matches: "+files.Count)+"   ·   "+fileIndex.Status+
-                (files.Count>0?"   ·   Ctrl+Enter  Show in Explorer":"");
+                (files.Count>0?"   ·   Ctrl+Enter  Show in AeroFiles":"");
         }catch(OperationCanceledException){}
         catch(Exception ex){if(!token.IsCancellationRequested)note.Text="File search unavailable. "+ex.Message;}
         finally{if(running==source)running=null;source.Dispose();}
@@ -112,11 +114,11 @@ partial class AeroDock {
                 HorizontalContentAlignment=HorizontalAlignment.Center,Margin=new Thickness(12,0,12,0)};
             if(item.Local){
                 icon.Content=FileGlyph(item.Folder);
-                var reveal=Command("","Show in File Explorer",()=>Open(item,true));reveal.Content=Symbol("\uE8A7",15);
+                var reveal=Command("","Show in AeroFiles",()=>Open(item,true));reveal.Content=Symbol("\uE8A7",15);
                 reveal.Width=36;reveal.Margin=new Thickness(6,0,8,0);
                 Place(line,reveal,Dock.Right);
             }else if(item.Keywords!=null)icon.Content=Symbol("\uE713",17);
-            var kind=Label(item.Local?(item.Folder?"Folder":Direct(item)?"File":"Show in Explorer"):item.Keywords!=null?"Settings":"App",12);
+            var kind=Label(item.Local?(item.Folder?"Folder":Direct(item)?"File":"Show in AeroFiles"):item.Keywords!=null?"Settings":"App",12);
             kind.Opacity=.7;kind.Margin=new Thickness(6,0,10,0);Place(line,kind,Dock.Right);
             line.Children.Add(icon);
             var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};

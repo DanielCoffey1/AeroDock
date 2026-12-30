@@ -8,7 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 
 internal static class Native {
-    // Only track whether a Windows key is held alone. Always forward shortcuts.
+    // Only track whether a Windows key is held alone. Route plain Win+E to AeroFiles.
     internal const int ToggleLauncher = 0x8001;
     delegate IntPtr KeyCallback(int code, IntPtr message, IntPtr data);
     [DllImport("user32.dll", SetLastError=true)] static extern IntPtr SetWindowsHookEx(int kind, KeyCallback callback, IntPtr module, uint thread);
@@ -21,7 +21,8 @@ internal static class Native {
     static readonly KeyCallback winCallback=OnWinKey;
     static IntPtr keyHook, dockHandle;
     static int held;
-    static bool solo;
+    static bool solo,filesKey;
+    internal const int OpenFiles=0x8002;
     internal static void BindWindowsKey(IntPtr window) {
         dockHandle=window;
         keyHook=SetWindowsHookEx(13,winCallback,GetModuleHandle(null),0);
@@ -35,6 +36,15 @@ internal static class Native {
         if(code==0){
             int key=Marshal.ReadInt32(data);
             bool down=msg.ToInt32()==0x100 || msg.ToInt32()==0x104;
+            if(key==0x45 && (filesKey || (down && held!=0 && solo && GetAsyncKeyState(16)>=0 && GetAsyncKeyState(17)>=0 && GetAsyncKeyState(18)>=0))){
+                if(down && !filesKey){
+                    solo=false;
+                    keybd_event(0xA2,0x1D,0,UIntPtr.Zero);
+                    keybd_event(0xA2,0x1D,2,UIntPtr.Zero);
+                    PostMessage(dockHandle,OpenFiles,IntPtr.Zero,IntPtr.Zero);
+                }
+                filesKey=down;return new IntPtr(1);
+            }
             if(key==0x5B || key==0x5C){
                 if(down && held==0){
                     held=key;

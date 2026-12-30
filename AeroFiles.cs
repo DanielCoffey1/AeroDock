@@ -1,0 +1,460 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+partial class AeroDock {
+    readonly Item filesApp=new Item{Name="AeroFiles",Id="AeroDock.Files"};
+    Browser browser;
+    void ShowFiles(string path=null,string select=null){
+        menu.Hide();
+        if(browser==null){
+            browser=new Browser(fileIndex);
+            browser.Closed+=(s,e)=>{browser=null;signature=null;};
+            browser.Show();
+        }
+        if(browser.WindowState==WindowState.Minimized)browser.WindowState=WindowState.Normal;
+        browser.Activate();Native.SetForegroundWindow(new WindowInteropHelper(browser).Handle);
+        if(path!=null || browser.Current==null)browser.Visit(path??Browser.Home,select);
+        signature=null;
+    }
+    sealed class Browser : Window {
+        internal static readonly string Home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        internal sealed class Page {
+            internal string Path,Term="";
+            internal Stack<string> Back=new Stack<string>(),Forward=new Stack<string>();
+        }
+        internal sealed class Row {
+            public string Full{get;set;}
+            public string Name{get;set;}
+            public bool Folder{get;set;}
+            public FrameworkElement Glyph{get{var glyph=FileGlyph(Folder);glyph.Width=17;glyph.Height=16;return glyph;}}
+            public string Location{get;set;}
+            public DateTime? Modified{get;set;}
+            public long? Bytes{get;set;}
+            public string SizeText{get{
+                if(!Bytes.HasValue)return "";
+                double value=Bytes.Value;
+                string[] units={"B","KB","MB","GB","TB","PB"};
+                int i=0;while(value>=1024 && i<5){value/=1024;i++;}
+                return value.ToString("0.#")+" "+units[i];
+            }}
+        }
+        internal Page Current;
+        readonly NameIndex names;
+        readonly List<Page> pages=new List<Page>();
+        readonly StackPanel tabs=new StackPanel{Orientation=Orientation.Horizontal},side=new StackPanel();
+        readonly TextBox address=Field("Folder path   •   Ctrl+L"),search=Field("Search all drives   •   Ctrl+F");
+        readonly DataGrid grid=new DataGrid{AutoGenerateColumns=false,IsReadOnly=true,CanUserAddRows=false,CanUserDeleteRows=false,
+            CanUserReorderColumns=false,CanUserResizeRows=false,HeadersVisibility=DataGridHeadersVisibility.Column,
+            EnableRowVirtualization=true,RowHeight=34,GridLinesVisibility=DataGridGridLinesVisibility.None,
+            BorderThickness=new Thickness(0),Foreground=Brushes.White,Background=Ink("#191F28"),RowBackground=Ink("#191F28"),
+            AlternatingRowBackground=Ink("#1D2430"),FontSize=14,SelectionUnit=DataGridSelectionUnit.FullRow};
+        readonly TextBlock status=Label("",12);
+        readonly DispatcherTimer changes=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(450)};
+        FileSystemWatcher watcher;
+        CancellationTokenSource loading;
+        bool switching,closed,busy;
+        volatile bool stale;
+        int revision;
+        string[] roots=new string[0];
+        Button back,next;
+        static TextBox Field(string hint){
+            var box=new TextBox{ToolTip=hint,Padding=new Thickness(10,0,6,0),Height=34,
+                Background=Ink("#283342"),BorderThickness=new Thickness(0),Foreground=Brushes.White,
+                CaretBrush=Brushes.White,VerticalContentAlignment=VerticalAlignment.Center,FontSize=14};
+            System.Windows.Automation.AutomationProperties.SetName(box,hint);return box;
+        }
+        static StackPanel Bar(){return new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,10)};}
+        static void Add(Panel panel,string label,string hint,Action run,bool accent=false){
+            panel.Children.Add(Command(label,hint,run,accent));
+        }
+        static Style TextStyle(Brush color,string font=null){
+            var style=new Style(typeof(TextBlock));
+            style.Setters.Add(new Setter(TextBlock.ForegroundProperty,color));
+            style.Setters.Add(new Setter(TextBlock.VerticalAlignmentProperty,VerticalAlignment.Center));
+            style.Setters.Add(new Setter(TextBlock.MarginProperty,new Thickness(font==null?8:4,0,0,0)));
+            style.Setters.Add(new Setter(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis));
+            if(font!=null)style.Setters.Add(new Setter(TextBlock.FontFamilyProperty,new FontFamily(font)));
+            return style;
+        }
+        void Column(string caption,string property,double width,string sort=null){
+            var binding=new Binding(property){Mode=BindingMode.OneWay};
+            if(property=="Glyph"){
+                var icon=new FrameworkElementFactory(typeof(ContentPresenter));
+                icon.SetBinding(ContentPresenter.ContentProperty,binding);
+                grid.Columns.Add(new DataGridTemplateColumn{Width=width,CellTemplate=new DataTemplate{VisualTree=icon}});
+                return;
+            }
+            if(property=="Modified")binding.StringFormat="g";
+            grid.Columns.Add(new DataGridTextColumn{Header=caption,Binding=binding,SortMemberPath=sort??property,
+                Width=width<0?new DataGridLength(-width,DataGridLengthUnitType.Star):new DataGridLength(width),
+                ElementStyle=TextStyle(property=="Name"?Brushes.White:Ink("#C1CDDC"))});
+        }
+        internal Browser(NameIndex index){
+            names=index;Title="AeroFiles";Background=Ink("#141A22");FontFamily=new FontFamily("Segoe UI");
+            Width=Math.Min(1120,SystemParameters.WorkArea.Width*.9);Height=Math.Min(710,SystemParameters.WorkArea.Height*.83);
+            MinWidth=800;MinHeight=430;WindowStartupLocation=WindowStartupLocation.CenterScreen;
+            SourceInitialized+=(s,e)=>{int dark=1;Native.DwmSetWindowAttribute(new WindowInteropHelper(this).Handle,20,ref dark,4);};
+            var body=new DockPanel{Margin=new Thickness(16,14,16,10)};Content=body;
+            var top=new DockPanel{Margin=new Thickness(0,0,0,12)};
+            var brand=Heading("AeroFiles",19);brand.Width=166;Place(top,brand,Dock.Left);
+            Place(top,Command("+","New tab   Ctrl+T",()=>NewPage(Home)),Dock.Right);
+            top.Children.Add(new ScrollViewer{Content=tabs,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,
+                HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,MaxHeight=50});Place(body,top,Dock.Top);
+            var nav=new DockPanel{Margin=new Thickness(0,0,0,12)};
+            Place(nav,back=Command("←","Back",()=>History(false)),Dock.Left);
+            Place(nav,next=Command("→","Forward",()=>History(true)),Dock.Left);
+            Place(nav,Command("↑","Parent folder   Alt+Up",Up),Dock.Left);
+            Place(nav,Command("↻","Refresh   F5",()=>LoadRows()),Dock.Left);
+            search.Width=235;search.Margin=new Thickness(12,0,0,0);
+            var find=new Grid();find.Children.Add(search);
+            var prompt=Label("Search all drives    Ctrl+F",13);prompt.Margin=new Thickness(24,0,0,0);
+            prompt.Opacity=.65;prompt.IsHitTestVisible=false;find.Children.Add(prompt);Place(nav,find,Dock.Right);
+            address.Margin=new Thickness(10,0,0,0);nav.Children.Add(address);Place(body,nav,Dock.Top);
+            status.Foreground=Ink("#AFC5DA");status.Margin=new Thickness(6,10,0,2);Place(body,status,Dock.Bottom);
+            Place(body,new ScrollViewer{Content=side,Width=166,Margin=new Thickness(0,0,12,0),
+                VerticalScrollBarVisibility=ScrollBarVisibility.Auto},Dock.Left);
+            var tools=Bar();Place(body,tools,Dock.Top);
+            Add(tools,"+ Folder","New folder   Ctrl+Shift+N",()=>Edit(true),true);
+            Add(tools,"Cut","Cut   Ctrl+X",()=>Copy(true));Add(tools,"Copy","Copy   Ctrl+C",()=>Copy(false));
+            Add(tools,"Paste","Paste   Ctrl+V",Paste);Add(tools,"Rename","Rename   F2",()=>Edit(false));
+            Add(tools,"Delete","Delete selected items",Delete);
+            Add(tools,"Explorer","Open in Windows File Explorer",Explorer);
+            var header=new Style(typeof(DataGridColumnHeader));
+            header.Setters.Add(new Setter(Control.BackgroundProperty,Ink("#263142")));
+            header.Setters.Add(new Setter(Control.ForegroundProperty,Ink("#BDD4EB")));
+            header.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(8,8,0,8)));
+            grid.ColumnHeaderStyle=header;
+            Column("","Glyph",42);Column("Name","Name",-1.3);Column("Type","Location",-1);
+            Column("Modified","Modified",162);Column("Size","Size",98,"Bytes");
+            grid.Resources[SystemColors.HighlightBrushKey]=Ink("#305577");
+            grid.Resources[SystemColors.InactiveSelectionHighlightBrushKey]=Ink("#32455A");
+            VirtualizingPanel.SetVirtualizationMode(grid,VirtualizationMode.Recycling);
+            grid.AllowDrop=true;
+            grid.DragOver+=(s,e)=>{
+                e.Effects=!Searching && e.Data.GetDataPresent(DataFormats.FileDrop) && (e.AllowedEffects&DragDropEffects.Copy)!=0?DragDropEffects.Copy:DragDropEffects.None;
+                e.Handled=true;
+            };
+            grid.Drop+=(s,e)=>{
+                e.Handled=true;
+                if(Searching || busy)return;
+                var paths=e.Data.GetData(DataFormats.FileDrop) as string[];
+                if(paths!=null && paths.Length>0 && MessageBox.Show(this,"Copy "+paths.Length+" item(s) into "+Current.Path+"?",
+                    "AeroFiles",MessageBoxButton.YesNo)==MessageBoxResult.Yes){e.Effects=DragDropEffects.Copy;Run(2,paths);}
+                else e.Effects=DragDropEffects.None;
+            };
+            grid.MouseDoubleClick+=(s,e)=>{if(ItemsControl.ContainerFromElement(grid,e.OriginalSource as DependencyObject) is DataGridRow)Launch();};
+            grid.PreviewMouseRightButtonDown+=(s,e)=>{
+                var row=ItemsControl.ContainerFromElement(grid,e.OriginalSource as DependencyObject) as DataGridRow;
+                if(row!=null && !row.IsSelected)grid.SelectedItem=row.Item;
+            };
+            var menu=new ContextMenu();grid.ContextMenu=menu;
+            Action<string,Action> action=(label,run)=>{var m=new MenuItem{Header=label};m.Click+=(s,e)=>run();menu.Items.Add(m);};
+            action("Open",Launch);action("Open folder in new tab",()=>{if(One!=null && One.Folder)NewPage(One.Full);});
+            action("Show containing folder",()=>{if(One!=null)Visit(One.Full.Substring(0,Math.Max(3,One.Full.LastIndexOf('\\'))),One.Full);});
+            action("Cut",()=>Copy(true));action("Copy",()=>Copy(false));action("Paste",Paste);
+            action("Rename",()=>Edit(false));action("Delete",Delete);action("Open in Windows File Explorer",Explorer);
+            body.Children.Add(grid);
+            address.KeyDown+=(s,e)=>{if(e.Key==Key.Enter){Visit(Environment.ExpandEnvironmentVariables(address.Text.Trim().Trim('"')));e.Handled=true;}};
+            search.TextChanged+=(s,e)=>{prompt.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;
+                if(!switching && Current!=null){Current.Term=search.Text;LoadRows(null,true);}};
+            PreviewKeyDown+=Keys;
+            changes.Tick+=(s,e)=>{
+                if(Current==null || loading!=null || busy)return;
+                if(Searching?revision!=names.Version:stale)LoadRows(null,false,true);
+            };
+            changes.Start();Sidebar();Activated+=(s,e)=>Drives();
+            Closed+=(s,e)=>{closed=true;changes.Stop();Cancel();Unwatch();};
+        }
+        async void Drives(){
+            try{
+                roots=await Task.Run(()=>DriveInfo.GetDrives().Where(d=>NameIndex.LocalType(d.DriveType) && d.IsReady).Select(d=>d.Name).ToArray());
+                if(!closed)Sidebar();
+            }catch(Exception){}
+        }
+        void Sidebar(){
+            side.Children.Clear();
+            Action<string> section=title=>{var t=Label(title,11);t.Foreground=Ink("#8EB3CD");t.Margin=new Thickness(12,12,0,7);side.Children.Add(t);};
+            Action<string,string> link=(name,path)=>{
+                if(String.IsNullOrEmpty(path))return;
+                var button=Command(name,path,()=>Visit(path));
+                var line=new StackPanel{Orientation=Orientation.Horizontal,Width=125};
+                var icon=Symbol(name.Length==3?"\uEDA2":name=="Home"?"\uE80F":name=="Downloads"?"\uE896":name=="Documents"?"\uE8A5":name=="Pictures"?"\uE91B":name=="Music"?"\uE8D6":name=="Videos"?"\uE8B2":"\uE7F4",15);
+                icon.Margin=new Thickness(0,0,12,0);line.Children.Add(icon);line.Children.Add(Label(name,13));button.Content=line;button.Margin=new Thickness(0,2,0,2);
+                var bg=Current!=null && Current.Path==path?Ink("#31506A"):Shade(10);button.Background=bg;
+                button.MouseLeave+=(s,e)=>button.Background=bg;
+                side.Children.Add(button);
+            };
+            section("QUICK ACCESS");link("Home",Home);
+            link("Desktop",Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+            link("Downloads",Path.Combine(Home,"Downloads"));
+            link("Documents",Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            link("Pictures",Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
+            link("Music",Environment.GetFolderPath(Environment.SpecialFolder.MyMusic));
+            link("Videos",Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
+            section("LOCAL DRIVES");
+            foreach(var root in roots)link(root,root);
+        }
+        internal void NewPage(string path){
+            var p=new Page{Path=path};pages.Add(p);Switch(p);
+        }
+        void Switch(Page page){
+            Current=page;switching=true;search.Text=page.Term;switching=false;LoadRows();
+        }
+        void ClosePage(Page p){
+            int i=pages.IndexOf(p);if(i<0)return;pages.Remove(p);
+            if(pages.Count==0){Close();return;}
+            if(p==Current)Switch(pages[Math.Min(i,pages.Count-1)]);else Tabs();
+        }
+        void Tabs(){
+            tabs.Children.Clear();
+            foreach(var p in pages){
+                var b=Command(Path.GetFileName(p.Path)??"",p.Path,()=>Switch(p),p==Current);
+                if(p.Path.Length==3)b.Content=p.Path;
+                else if(b.Content.ToString().Length>18)b.Content=b.Content.ToString().Substring(0,17)+"…";
+                b.MaxWidth=166;tabs.Children.Add(b);
+                Add(tabs,"×","Close tab   Ctrl+W",()=>ClosePage(p));
+                if(p==Current)b.Dispatcher.BeginInvoke(new Action(()=>b.BringIntoView()));
+            }
+            back.Opacity=Current.Back.Count==0?.45:1;next.Opacity=Current.Forward.Count==0?.45:1;
+        }
+        internal void Visit(string path,string select=null){
+            try{
+                if(String.IsNullOrWhiteSpace(path))return;
+                
+                if(!Path.IsPathRooted(path) && Current!=null)path=Path.Combine(Current.Path,path);
+                path=Path.GetFullPath(path);
+                if(path.Length>3)path=path.TrimEnd('\\');
+                if(Current==null){Current=new Page();pages.Add(Current);Navigate(path,select);return;}
+                if(Current.Path!=path){Current.Back.Push(Current.Path);Current.Forward.Clear();}
+                Navigate(path,select);
+            }catch(Exception ex){status.Text=ex.Message;}
+        }
+        void Navigate(string path,string select=null){
+            Current.Path=path;Current.Term="";switching=true;search.Clear();switching=false;LoadRows(select);
+        }
+        void History(bool forward){
+            var from=forward?Current.Forward:Current.Back;
+            if(from.Count==0)return;
+            (forward?Current.Back:Current.Forward).Push(Current.Path);Navigate(from.Pop());
+        }
+        void Up(){
+            var parent=Path.GetDirectoryName(Current.Path);
+            if(parent!=null)Visit(parent,Current.Path);
+        }
+        bool Searching{get{return Current.Term.Trim().Length>0;}}
+        void Cancel(){if(loading!=null)loading.Cancel();}
+        void Unwatch(){if(watcher!=null){watcher.Dispose();watcher=null;}}
+        void Watch(string path){
+            try{
+                watcher=new FileSystemWatcher(path);
+                watcher.Created+=(s,e)=>stale=true;watcher.Renamed+=(s,e)=>stale=true;
+                watcher.Deleted+=(s,e)=>stale=true;watcher.Changed+=(s,e)=>stale=true;
+                watcher.Error+=(s,e)=>stale=true;watcher.EnableRaisingEvents=true;
+            }catch(Exception){Unwatch();}
+        }
+        static List<Row> ReadFolder(string path,CancellationToken token){
+            var result=new List<Row>();
+            foreach(var file in new DirectoryInfo(path).EnumerateFileSystemInfos()){
+                token.ThrowIfCancellationRequested();
+                try{
+                    if((file.Attributes&FileAttributes.System)!=0)continue;
+                    bool folder=file is DirectoryInfo;
+                    string ext=file.Extension.TrimStart('.').ToUpperInvariant();
+                    result.Add(new Row{Full=file.FullName,Name=file.Name,Folder=folder,
+                        Location=folder?"Folder":ext.Length==0?"File":ext+" file",Modified=file.LastWriteTime,
+                        Bytes=folder?(long?)null:((FileInfo)file).Length});
+                }catch(IOException){}catch(UnauthorizedAccessException){}
+            }
+            return result.OrderByDescending(r=>r.Folder).ThenBy(r=>r.Name,StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+        async void LoadRows(string select=null,bool typing=false,bool refresh=false){
+            Cancel();Unwatch();stale=false;
+            var request=loading=new CancellationTokenSource();var token=request.Token;
+            string path=Current.Path,term=Current.Term.Trim();
+            bool find=Searching;revision=names.Version;
+            try{
+                var selected=refresh?new HashSet<string>(Selected()):null;
+                if(!typing && !refresh){address.Text=path;Tabs();Sidebar();}
+                if(!refresh)grid.ItemsSource=null;
+                status.Text=find?"Searching the AeroDock index…":"Opening "+path;
+                grid.Columns[2].Header=find?"Location":"Type";
+                grid.Columns[3].Visibility=grid.Columns[4].Visibility=find?Visibility.Collapsed:Visibility.Visible;
+                if(typing)await Task.Delay(100,token);
+                if(!find && !path.StartsWith(@"\\"))Watch(path);
+                var result=await Task.Run(()=>find?names.Search(term,0,token).Select(x=>new Row{
+                    Name=x.Name,Full=x.Id,Folder=x.Folder,Location=x.Id.Substring(0,Math.Max(3,x.Id.LastIndexOf('\\')))}).ToList():ReadFolder(path,token),token);
+                token.ThrowIfCancellationRequested();
+                if(refresh && grid.Items.Cast<Row>().Select(r=>r.Full).SequenceEqual(result.Select(r=>r.Full)) && find){
+                    status.Text=(result.Count==60?"Top 60 matches":result.Count+" matches")+"    •    "+names.Status;return;
+                }
+                grid.ItemsSource=result;
+                if(refresh)foreach(var r in result)if(selected.Contains(r.Full))grid.SelectedItems.Add(r);
+                status.Text=find?(result.Count==60?"Top 60 matches":result.Count+" matches")+"    •    "+names.Status:
+                    (result.Count==0?"This folder is empty":result.Count.ToString("N0")+" items")+"    •    "+path;
+                var focus=result.FirstOrDefault(r=>String.Equals(r.Full,select,StringComparison.OrdinalIgnoreCase));
+                if(focus!=null){grid.SelectedItem=focus;grid.ScrollIntoView(focus);}
+            }catch(OperationCanceledException){}
+            catch(Exception ex){if(!token.IsCancellationRequested)status.Text="Cannot display this location. "+ex.Message;}
+            finally{if(loading==request)loading=null;request.Dispose();}
+        }
+        Row One{get{return grid.SelectedItem as Row;}}
+        string[] Selected(){return grid.SelectedItems.Cast<Row>().Select(r=>r.Full).ToArray();}
+        void Launch(){
+            var row=One;if(row==null)return;
+            if(row.Folder){Visit(row.Full);return;}
+            try{
+                if(row.Full.Length>=260)throw new IOException("Long path. Use Windows File Explorer.");
+                if(!File.Exists(row.Full))throw new IOException("This file is no longer available.");
+                if(!Direct(new Item{Id=row.Full}) && MessageBox.Show(this,"Open this file with Windows?\n\n"+row.Full,
+                    "AeroFiles",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                Process.Start(new ProcessStartInfo(row.Full){UseShellExecute=true});
+            }catch(Exception ex){status.Text=ex.Message;}
+        }
+        void Explorer(){
+            try{
+                if(One!=null)Reveal(One.Full);
+                else Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,@"..\explorer.exe"),
+                    "\""+Current.Path+"\""){UseShellExecute=false});
+            }catch(Exception ex){status.Text=ex.Message;}
+        }
+        internal static string ChildName(string parent,string input){
+            if(String.IsNullOrWhiteSpace(input) || input.Trim()!=input || input.EndsWith(".") ||
+                input.IndexOfAny(Path.GetInvalidFileNameChars())>=0 ||
+                System.Text.RegularExpressions.Regex.IsMatch(input,@"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)",System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                throw new IOException("Enter a valid file or folder name.");
+            var path=Path.Combine(parent,input);
+            if(File.Exists(path) || Directory.Exists(path))throw new IOException("That name already exists.");
+            return path;
+        }
+        void Edit(bool create){
+            if(busy || (!create && (One==null || grid.SelectedItems.Count!=1)))return;
+            if(create && Searching){status.Text="Clear search to create a folder.";return;}
+            var row=One;
+            if(!create && row.Full.Length>=260){status.Text="Long path. Use Windows File Explorer.";return;}
+            string parent=create?Current.Path:Path.GetDirectoryName(row.Full);
+            var dialog=new Window{Title=create?"New folder":"Rename",Owner=this,Width=435,SizeToContent=SizeToContent.Height,
+                ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#192331")};
+            var body=new StackPanel{Margin=new Thickness(18)};dialog.Content=body;
+            var input=Field("Name");input.Text=create?"New folder":row.Name;
+            body.Children.Add(input);var message=Label(parent,12);message.Margin=new Thickness(0,8,0,14);body.Children.Add(message);
+            var actions=Bar();actions.HorizontalAlignment=HorizontalAlignment.Right;body.Children.Add(actions);
+            Add(actions,"Cancel","Cancel",()=>dialog.Close());
+            var save=Command(create?"Create":"Rename","Save",()=>{
+                try{
+                    var dest=ChildName(parent,input.Text);
+                    if(create)Directory.CreateDirectory(dest);
+                    else if(row.Folder)Directory.Move(row.Full,dest);
+                    else File.Move(row.Full,dest);
+                    dialog.Close();LoadRows(dest);
+                }catch(Exception ex){message.Text=ex.Message;message.ToolTip=ex.Message;}
+            },true);
+            save.IsDefault=true;actions.Children.Add(save);
+            dialog.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape)dialog.Close();};
+            input.SelectAll();input.Focus();dialog.ShowDialog();
+        }
+        void Copy(bool cut){
+            try{
+                var files=Selected();if(files.Length==0)return;
+                var data=new DataObject();data.SetData(DataFormats.FileDrop,files);
+                data.SetData("Preferred DropEffect",new MemoryStream(BitConverter.GetBytes(cut?2:1)));
+                Clipboard.SetDataObject(data,true);
+                status.Text=files.Length+(cut?" selected for move":" copied to clipboard");
+            }catch(Exception ex){status.Text=ex.Message;}
+        }
+        // Use Explorer's transfer UI for conflicts, progress, cancellation and undo.
+        [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
+        struct Operation {
+            public IntPtr Owner;
+            public uint Kind;
+            public string Sources,Destination;
+            public ushort Flags;
+            [MarshalAs(UnmanagedType.Bool)] public bool Aborted;
+            public IntPtr Mappings,Title;
+        }
+        [DllImport("shell32.dll",CharSet=CharSet.Unicode)]
+        static extern int SHFileOperation(ref Operation op);
+        internal static Task<bool> Transfer(IntPtr owner,uint kind,string[] files,string target){
+            var completion=new TaskCompletionSource<bool>();
+            var thread=new Thread(()=>{
+                try{
+                    if(files.Length==0 || files.Any(p=>String.IsNullOrEmpty(p) || p.IndexOf('\0')>=0 || !Path.IsPathRooted(p) || p.Length>=260 || p==Path.GetPathRoot(p)
+                        || p.IndexOfAny(new[]{'*','?'})>=0 || (!File.Exists(p) && !Directory.Exists(p))))
+                        throw new IOException("Invalid or unavailable selection. Try Windows File Explorer.");
+                    if(kind!=3 && (!Directory.Exists(target) || target.Length>=260))throw new IOException("Destination unavailable.");
+                    var op=new Operation{Owner=owner,Kind=kind,Sources=String.Join("\0",files)+"\0\0",
+                        Destination=target==null?null:target+"\0\0",Flags=0x40};
+                    int code=SHFileOperation(ref op);
+                    if(code!=0)throw new IOException("Windows did not complete the operation ("+code+").");
+                    completion.SetResult(!op.Aborted);
+                }catch(Exception ex){completion.SetException(ex);}
+            });
+            thread.SetApartmentState(ApartmentState.STA);thread.Start();return completion.Task;
+        }
+        async void Run(uint kind,string[] files,bool clear=false){
+            if(busy || files.Length==0)return;
+            busy=true;
+            try{
+                bool done=await Transfer(new WindowInteropHelper(this).Handle,kind,files,kind==3?null:Current.Path);
+                if(done && clear && Clipboard.ContainsFileDropList() && Clipboard.GetFileDropList().Cast<string>().SequenceEqual(files))Clipboard.Clear();
+                if(!closed){LoadRows();if(!done)status.Text="Operation canceled.";}
+            }catch(Exception ex){if(!closed)MessageBox.Show(this,ex.Message,"AeroFiles");}
+            finally{busy=false;}
+        }
+        void Paste(){
+            if(Searching){status.Text="Clear search to paste into the current folder.";return;}
+            try{
+                if(!Clipboard.ContainsFileDropList())return;
+                var paths=Clipboard.GetFileDropList().Cast<string>().ToArray();
+                var effect=Clipboard.GetData("Preferred DropEffect") as MemoryStream;
+                bool move=effect!=null && effect.Length>=4 && BitConverter.ToInt32(effect.ToArray(),0)==2;
+                Run(move?1u:2u,paths,move);
+            }catch(Exception ex){status.Text=ex.Message;}
+        }
+        void Delete(){
+            var paths=Selected();
+            if(paths.Length==0 || busy)return;
+            if(MessageBox.Show(this,"Delete "+(paths.Length==1?paths[0]:paths.Length+" selected items")+"?\n\nWindows uses the Recycle Bin when available. Other deletions can be permanent.",
+                "AeroFiles",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes)Run(3,paths);
+        }
+        void Keys(object sender,KeyEventArgs e){
+            var key=e.Key==Key.System?e.SystemKey:e.Key;
+            var mods=Keyboard.Modifiers;
+            if(mods==ModifierKeys.Control && key==Key.L){address.Focus();address.SelectAll();}
+            else if(mods==ModifierKeys.Control && key==Key.F){search.Focus();search.SelectAll();}
+            else if(mods==ModifierKeys.Control && key==Key.T)NewPage(Home);
+            else if(mods==ModifierKeys.Control && key==Key.W)ClosePage(Current);
+            else if(mods==ModifierKeys.Control && key==Key.Tab)Switch(pages[(pages.IndexOf(Current)+1)%pages.Count]);
+            else if(mods==ModifierKeys.Alt && key==Key.Left)History(false);
+            else if(mods==ModifierKeys.Alt && key==Key.Right)History(true);
+            else if(mods==ModifierKeys.Alt && key==Key.Up)Up();
+            else if(key==Key.F5)LoadRows();
+            else if(key==Key.Escape){search.Clear();address.Text=Current.Path;grid.Focus();}
+            else if(mods==(ModifierKeys.Control|ModifierKeys.Shift) && key==Key.N)Edit(true);
+            else if(address.IsKeyboardFocusWithin || search.IsKeyboardFocusWithin)return;
+            else if(mods==ModifierKeys.Control && key==Key.C)Copy(false);
+            else if(mods==ModifierKeys.Control && key==Key.X)Copy(true);
+            else if(mods==ModifierKeys.Control && key==Key.V)Paste();
+            else if(mods!=ModifierKeys.None)return;
+            else if(key==Key.Enter && grid.IsKeyboardFocusWithin)Launch();
+            else if(key==Key.Back)Up();
+            else if(key==Key.Delete && grid.IsKeyboardFocusWithin)Delete();
+            else if(key==Key.F2)Edit(false);
+            else return;
+            e.Handled=true;
+        }
+    }
+}
