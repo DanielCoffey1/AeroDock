@@ -140,7 +140,7 @@ Troubleshoot|troubleshoot|fix problems";
     bool powerOpen,confirming;
     void BackToApps(){
         powerOpen=confirming=false;
-        center.Content=scroll;
+        center.Content=searchBody;
         if(menu.IsVisible)query.Focus();
     }
     void ShowPower(){

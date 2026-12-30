@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.6.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -24,7 +24,7 @@ partial class AeroDock : Application {
         public dynamic ShellItem;
         public ImageSource Image;
         public IntPtr Handle;
-        public bool LocalExe;
+        public bool LocalExe, Local, Folder;
         public ImageSource Picture() {
             return Image ?? (Image=Native.Icon("shell:AppsFolder\\"+Id));
         }
@@ -132,46 +132,11 @@ partial class AeroDock : Application {
             if(a!=null && !pins.Contains(a))pins.Add(a);
         }
     }
-    void Open(Item item) {
-        menu.Hide();
-        try {
-            if(item.Keywords!=null)Process.Start(new ProcessStartInfo(item.Id){UseShellExecute=true});
-            else item.ShellItem.InvokeVerb();
-        }
-        catch(Exception ex){MessageBox.Show(ex.Message,"AeroDock");}
-    }
     void SelectRow(int next){
         if(choices.Count==0)return;
         index=Math.Max(0,Math.Min(choices.Count-1,next));
         for(int i=0;i<choices.Count;i++)choices[i].Background=i==index?Shade(30):Brushes.Transparent;
         choices[index].BringIntoView();
-    }
-    void Filter(){
-        string q=query.Text.Trim();
-        matches=Lookup(q);
-        rows.Children.Clear();choices.Clear();index=0;
-        string section="";
-        foreach(var a in matches){
-            string first=a.Name.Substring(0,1).ToUpper();
-            if(q.Length==0 && section!=first){
-                section=first;
-                var header=Label(first,12); header.Margin=new Thickness(13,12,0,6);header.Opacity=.78;rows.Children.Add(header);
-            }
-            var line=new DockPanel();
-            var icon=new ContentControl{Width=25,Height=25,Margin=new Thickness(12,0,14,0)};
-            if(a.Keywords!=null){
-                icon.Content=Symbol("\uE713",18);
-                var tag=Label("Windows settings",12);tag.Opacity=.74;tag.Margin=new Thickness(10,0,14,0);
-                Place(line,tag,Dock.Right);
-            }
-            line.Children.Add(icon);line.Children.Add(Label(a.Name));
-            var row=ActionBox(line,()=>Open(a),a.Name);row.Height=43;
-            row.MouseLeave+=(s,e)=>{if(choices.Count>index && choices[index]==row)row.Background=Shade(30);};
-            row.IsVisibleChanged+=(s,e)=>{if(row.IsVisible && icon.Content==null) icon.Content=Picture(a,25);};
-            choices.Add(row);rows.Children.Add(row);
-        }
-        if(matches.Count==0) rows.Children.Add(Label("No matching apps or settings"));
-        scroll.ScrollToTop();if(choices.Count>0)choices[0].Background=Shade(30);
     }
     void MakeMenu(){
         var panel=new DockPanel{Background=new SolidColorBrush(Color.FromArgb(110,12,14,18))};
@@ -190,15 +155,19 @@ partial class AeroDock : Application {
         var field=new DockPanel();
         var glyph=Label("\uE721",16);glyph.FontFamily=new FontFamily("Segoe MDL2 Assets");glyph.Margin=new Thickness(15,0,12,0);
         field.Children.Add(glyph);field.Children.Add(query);
-        var placeholder=Label("Search apps and settings");placeholder.IsHitTestVisible=false;placeholder.Opacity=.66;placeholder.Margin=new Thickness(43,0,0,0);
+        var placeholder=Label("Search apps, settings, files and folders");placeholder.IsHitTestVisible=false;placeholder.Opacity=.66;placeholder.Margin=new Thickness(43,0,0,0);
         var grid=new Grid();grid.Children.Add(field);grid.Children.Add(placeholder);
         var bar=new Border{Background=Shade(18),Height=38,CornerRadius=new CornerRadius(19),Child=grid,
             Margin=new Thickness(24,20,24,8),BorderThickness=new Thickness(1),BorderBrush=Shade(28)};
         DockPanel.SetDock(bar,Dock.Top);panel.Children.Add(bar);
-        scroll.Content=rows;scroll.Margin=new Thickness(24,4,24,12);scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;center.Content=scroll;panel.Children.Add(center);
+        SetupSearch();panel.Children.Add(center);
         menu=Glass("AeroDock Apps",panel);
         menu.Deactivated+=(s,e)=>menu.Hide();
-        menu.IsVisibleChanged+=(s,e)=>{if(!menu.IsVisible && powerOpen)BackToApps();};
+        menu.IsVisibleChanged+=(s,e)=>{if(!menu.IsVisible){
+                if(running!=null)running.Cancel();
+                if(powerOpen)BackToApps();
+                query.Clear();matches.Clear();choices.Clear();rows.Children.Clear();
+            }};
         query.GotKeyboardFocus+=(s,e)=>{if(powerOpen)BackToApps();};
         query.TextChanged+=(s,e)=>{placeholder.Visibility=query.Text.Length==0?Visibility.Visible:Visibility.Hidden;Filter();};
         menu.PreviewKeyDown+=(s,e)=>{
@@ -208,10 +177,12 @@ partial class AeroDock : Application {
                 if(confirming)ShowPower();else BackToApps();
             }
             else if(e.Key==Key.Escape)menu.Hide();
+            else if(e.Key==Key.Tab && (Keyboard.Modifiers&ModifierKeys.Control)!=0)
+                Choose((scope+((Keyboard.Modifiers&ModifierKeys.Shift)!=0?4:1))%5);
             else if(!query.IsKeyboardFocusWithin)return;
             else if(e.Key==Key.Down)SelectRow(index+1);
             else if(e.Key==Key.Up)SelectRow(index-1);
-            else if(e.Key==Key.Enter && matches.Count>0)Open(matches[index]);
+            else if(e.Key==Key.Enter && matches.Count>0)Open(matches[index],(Keyboard.Modifiers&ModifierKeys.Control)!=0);
             else return;
             e.Handled=true;
         };
@@ -219,11 +190,10 @@ partial class AeroDock : Application {
     void Toggle(){
         if(menu.IsVisible){menu.Hide();return;}
         menu.Width=Math.Min(640,SystemParameters.PrimaryScreenWidth-24);
-        menu.Height=Math.Min(495,dock.Top-28);
+        menu.Height=Math.Min(550,dock.Top-28);
         menu.Left=(SystemParameters.PrimaryScreenWidth-menu.Width)/2;
         menu.Top=dock.Top-menu.Height-9;
-        if(query.Text=="")Filter();else query.Clear();
-        menu.Show();Native.SetForegroundWindow(new WindowInteropHelper(menu).Handle);menu.Activate();query.Focus();
+        menu.Show();Native.SetForegroundWindow(new WindowInteropHelper(menu).Handle);menu.Activate();Choose(0);
     }
     void AddButton(FrameworkElement icon,string name,Action click,bool running,bool active,Slot slot=null){
         var grid=new Grid{Width=iconSize+gap,Height=iconSize+22};

@@ -1,6 +1,6 @@
 # AeroDock
 
-A centered Windows 11 dock and a compact, translucent app launcher. Search filters the same panel as you type. The dock shows pinned apps and open windows with running indicators. Its background resizes with the icons.
+A centered Windows 11 dock and a translucent launcher for apps, settings, files and folders. Search filters the same panel as you type. The dock shows pinned apps and open windows with running indicators. Its background resizes with the icons.
 
 AeroDock runs separately from Explorer. It hides the primary Windows taskbar while active and restores it on exit. It requires neither Windhawk nor administrator access. It does not install or change Windhawk mods.
 
@@ -12,7 +12,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads seven files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads eight files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -38,7 +38,13 @@ Preview runs above the current taskbar without installation. Click the blue Star
 
 ## Search and power
 
-Press the Windows key and type an app name or a setting. Use the arrow keys and Enter or click a result. A gear icon and **Windows settings** label identify pages that open directly in the Settings app. Try **Wi-Fi**, **volume**, **screen resolution**, **add or remove programs**, or **Windows Update**.
+Press the **Windows key** and type a name. **All** includes local files and folders after two characters. Choose **Files** or **Folders** to start with one character. Use **Ctrl+Tab** to cycle through filters and **↑/↓** to select a result.
+
+- **Enter** opens an app, setting, folder or common document. **Ctrl+Enter** or the button on a file or folder row shows the selected item in File Explorer.
+- Programs, scripts and unrecognized file types found as files are shown in Explorer. Installed app results still launch normally.
+- Search matches names on local fixed drives using the Windows Search index and a bounded scan of Desktop, Documents, Downloads, Pictures, Music and Videos. It shows up to 60 matching file and folder results. Hidden and system items are excluded. Unindexed and cloud-only items may be missing. AeroDock does not read document contents for search or save search history.
+
+A gear icon and **Settings** label identify pages that open directly in the Settings app. Try **Wi-Fi**, **volume**, **screen resolution**, **add or remove programs**, or **Windows Update**.
 
 Search uses a built-in English catalog of 83 [Windows Settings destinations](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings). Availability varies by hardware, Windows version and policy. Searching never initiates a PC power action.
 
@@ -67,7 +73,7 @@ While running in installed mode, AeroDock uses a Windows keyboard hook to distin
 
 ## Scope
 
-This is a standalone approximation of the DockLike and Down Aero appearance. It implements its own app list and app-name search using the Windows Apps folder. It does not reproduce native file or web search, tray flyouts, jump lists, power controls or taskbar previews. The primary taskbar is hidden as a whole, including its tray. Secondary taskbars are unchanged. The dock hides when the foreground window is maximized on the primary display or covers it in fullscreen, including borderless games. It returns when you switch to a smaller window or the desktop. Tap the Windows key to open AeroDock while hidden. In installed mode, AeroDock temporarily releases the primary taskbar’s reserved bottom strip when Windows exposes a matching work area. The exit handler and recovery process restore it. If an already maximized app keeps the old gap, restore and maximize that window once. Acrylic and rounding can vary by system build and transparency settings. Window effects use Windows composition APIs including the undocumented SetWindowCompositionAttribute.
+This is a standalone approximation of the DockLike and Down Aero appearance. It uses the Windows Apps folder for applications and Windows Search for local name matches. It does not provide web search, document content search, tray flyouts, jump lists or taskbar previews. The primary taskbar is hidden as a whole, including its tray. Secondary taskbars are unchanged. The dock hides when the foreground window is maximized on the primary display or covers it in fullscreen, including borderless games. It returns when you switch to a smaller window or the desktop. Tap the Windows key to open AeroDock while hidden. In installed mode, AeroDock temporarily releases the primary taskbar’s reserved bottom strip when Windows exposes a matching work area. The exit handler and recovery process restore it. If an already maximized app keeps the old gap, restore and maximize that window once. Acrylic and rounding can vary by system build and transparency settings. Window effects use Windows composition APIs including the undocumented SetWindowCompositionAttribute.
 
 Tested on one Windows 11 x64 desktop. Try preview on each new machine, especially with multiple displays or different scaling. If migrating from Windhawk, disable the two styling mods separately when you are ready. The installer leaves them untouched.
 
@@ -77,4 +83,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the seven build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the eight build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
