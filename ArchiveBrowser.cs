@@ -12,8 +12,16 @@ using System.Windows.Input;
 using System.Windows.Media;
 
 partial class AeroDock {
+    bool TryBrowseArchive(string path){
+        var row=new Pane.Row{Full=path,Name=Path.GetFileName(path)};
+        if(!Pane.IsArchive(row))return false;
+        RevealItems(new[]{path},()=>{
+            if(browser!=null)browser.Active.BrowseArchive(row);
+        });
+        return true;
+    }
     sealed partial class Pane {
-        static bool IsArchive(Row row){
+        internal static bool IsArchive(Row row){
             if(row==null || row.Folder)return false;
             string n=row.Name.ToLowerInvariant();
             return new[]{".zip",".7z",".rar",".tar",".tar.gz",".tgz",".tar.bz2",".tbz2",".tar.xz",".txz",".tar.zst"}.Any(s=>n.EndsWith(s,StringComparison.Ordinal));
@@ -190,7 +198,7 @@ partial class AeroDock {
             }
         }
 
-        void BrowseArchive(Row item){
+        internal void BrowseArchive(Row item){
             if(!IsArchive(item) || busy)return;
             var dialog=new Window{Title="AeroFiles   •   "+item.Name,Owner=host,WindowStartupLocation=WindowStartupLocation.CenterOwner,
                 Background=Ink("#161E29"),Width=Math.Min(host.ActualWidth*.94,840),Height=Math.Min(host.ActualHeight*.94,600),MinWidth=480,MinHeight=330};

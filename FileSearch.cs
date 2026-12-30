@@ -25,16 +25,20 @@ partial class AeroDock {
     void Open(Item item,bool reveal=false){
         try{
             if(reveal && LocationOf(item)!=null){RevealItems(new[]{LocationOf(item)});return;}
-            if(item.PathShortcut){OpenPin(item);menu.Hide();return;}
+            if(item.PathShortcut){menu.Hide();OpenPin(item);return;}
             if(item==computerLink || item==recycleLink){ShowFiles(item.Name);return;}
             if(item==filesApp){ShowFiles();return;}
             if(item.Local){
                 if(!File.Exists(item.Id) && !Directory.Exists(item.Id) && item.Id.Length<260)throw new IOException("This item has moved or is no longer available.");
+                if(!reveal && !item.Folder && TryBrowseArchive(item.Id))return;
                 if(reveal || !Direct(item))RevealItems(new[]{item.Id});
                 else if(item.Folder)OpenLocation(item.Id);
                 else Process.Start(new ProcessStartInfo(item.Id){UseShellExecute=true});
             }else if(item.Keywords!=null)Process.Start(new ProcessStartInfo(item.Id){UseShellExecute=true});
-            else item.ShellItem.InvokeVerb();
+            else{
+                if(item.Id=="Microsoft.Windows.Explorer")allowExplorerUntil=Stopwatch.GetTimestamp()+3*Stopwatch.Frequency;
+                item.ShellItem.InvokeVerb();
+            }
             menu.Hide();
         }catch(Exception ex){MessageBox.Show(ex.Message,"AeroDock Search");}
     }
@@ -115,7 +119,7 @@ partial class AeroDock {
                 reveal.Width=36;reveal.Margin=new Thickness(6,0,8,0);
                 Place(line,reveal,Dock.Right);
             }else if(item.Keywords!=null)icon.Content=Symbol("\uE713",17);
-            var kind=Label(shortcut?"AeroFiles":item.Local?(item.Folder?"Folder":Direct(item)?"File":"Show in AeroFiles"):item.Keywords!=null?"Settings":"App",12);
+            var kind=Label(shortcut?"AeroFiles":item.Local?(item.Folder?"Folder":Pane.IsArchive(new Pane.Row{Name=item.Name})?"Archive":Direct(item)?"File":"Show in AeroFiles"):item.Keywords!=null?"Settings":"App",12);
             kind.Foreground=Ink("#ADAFC7");kind.Margin=new Thickness(6,0,10,0);Place(line,kind,Dock.Right);
             if(query.Text.Length==0)kind.Visibility=Visibility.Collapsed;
             line.Children.Add(icon);

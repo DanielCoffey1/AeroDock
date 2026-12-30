@@ -237,6 +237,36 @@ partial class AeroDock {
             reveals.IsChecked=revealHook!=IntPtr.Zero;
         };
         Place(body,reveals,Dock.Top);
+        var redirect=new CheckBox{Content="Also redirect new Explorer windows showing local folders",
+            Margin=new Thickness(23,0,0,14),Foreground=Brushes.White,IsChecked=redirectFolders,
+            IsEnabled=folders.IsChecked==true && reveals.IsChecked==true,
+            ToolTip="Only newly opened, untouched local folders transfer. Use Open in Windows Explorer to bypass."};
+        RoutedEventHandler syncRedirect=(s,e)=>redirect.IsEnabled=folders.IsChecked==true && reveals.IsChecked==true;
+        folders.Click+=syncRedirect;reveals.Click+=syncRedirect;
+        redirect.Click+=(s,e)=>{
+            try{
+                if(redirect.IsChecked==true)File.WriteAllText(redirectOption,"1");else File.Delete(redirectOption);
+                redirectFolders=redirect.IsChecked==true;
+            }catch(Exception ex){redirect.IsChecked=redirectFolders;MessageBox.Show(preferences,ex.Message,"Explorer folders");}
+        };
+        Place(body,redirect,Dock.Top);
+        var dialogs=new CheckBox{Content="Use AeroFiles for compatible Open, Save As and folder dialogs",
+            Margin=new Thickness(6,0,0,14),Foreground=Brushes.White,IsChecked=dialogsEnabled,IsEnabled=folders.IsEnabled,
+            ToolTip="Browse in AeroFiles, then confirm in your app. Choose Use original dialog to go back."};
+        dialogs.Click+=(s,e)=>{
+            try{
+                bool enabled=dialogs.IsChecked==true;
+                EnableDialogs(enabled);
+                if(enabled)File.WriteAllText(dialogsOption,"1");else File.Delete(dialogsOption);
+            }catch(Exception ex){EnableDialogs(File.Exists(dialogsOption));MessageBox.Show(preferences,ex.Message,"AeroFiles dialogs");}
+            dialogs.IsChecked=dialogsEnabled;
+        };
+        var pickerRow=new DockPanel();
+        var help=Caption(dialogHotkey?"Ctrl+Alt+O   Browse manually":"Ctrl+Alt+O unavailable",12,Muted);
+        help.Margin=new Thickness(6,0,6,14);
+        help.ToolTip="With a custom dialog, choose Copy path and paste it into the app.";
+        Place(pickerRow,help,Dock.Right);
+        pickerRow.Children.Add(dialogs);Place(body,pickerRow,Dock.Top);
         var columns=new UniformGrid{Rows=1,Columns=2};body.Children.Add(columns);
         pinnedList=new StackPanel();catalogList=new StackPanel();
         searchBox=new TextBox{Background=Shade(18),BorderThickness=new Thickness(0),Foreground=Brushes.White,CaretBrush=Brushes.White,

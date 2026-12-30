@@ -86,12 +86,10 @@ partial class AeroDock {
             body.Children.Add(Label("Shortcut name"));name.Margin=new Thickness(0,6,0,14);body.Children.Add(name);
             body.Children.Add(Label("Folder"));var line=new DockPanel{Margin=new Thickness(0,6,0,12)};
             Place(line,Command("Browse","Choose folder",()=>{
-                using(var pick=new System.Windows.Forms.FolderBrowserDialog()){
-                    pick.SelectedPath=path.Text;
-                    if(pick.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
-                    if(name.Text==FolderTitle(path.Text) || String.IsNullOrWhiteSpace(name.Text))name.Text=FolderTitle(pick.SelectedPath);
-                    path.Text=pick.SelectedPath;
-                }
+                var selected=((AeroDock)Application.Current).ChooseFolder(dialog,"Quick Access",path.Text);
+                if(selected==null)return;
+                if(name.Text==FolderTitle(path.Text) || String.IsNullOrWhiteSpace(name.Text))name.Text=FolderTitle(selected);
+                path.Text=selected;
             }),Dock.Right);
             line.Children.Add(path);body.Children.Add(line);
             var note=Label("This changes only the shortcut in AeroFiles.",13);body.Children.Add(note);
@@ -299,12 +297,8 @@ partial class AeroDock {
             var line=new DockPanel();
             var location=Label(folder,13);location.ToolTip=folder;
             var browse=Command("Browse","Choose destination",()=>{
-                using(var pick=new System.Windows.Forms.FolderBrowserDialog()){
-                    pick.SelectedPath=folder;
-                    if(pick.ShowDialog()==System.Windows.Forms.DialogResult.OK){
-                        folder=pick.SelectedPath;location.Text=folder;location.ToolTip=folder;
-                    }
-                }
+                var selected=((AeroDock)Application.Current).ChooseFolder(dialog,"ZIP destination",folder);
+                if(selected!=null){folder=selected;location.Text=folder;location.ToolTip=folder;}
             });
             Place(line,browse,Dock.Right);line.Children.Add(location);body.Children.Add(line);
             var note=Label("Folder contents and empty folders are included.",13);

@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.19.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.20.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -45,6 +45,7 @@ partial class AeroDock : Application {
     void UpdateVisibility(){
         if(pressed!=null || popupOpen)return;
         var active=Native.GetForegroundWindow();
+        CheckDialog(active);
         if(active==IntPtr.Zero)return;
         bool conceal=!filesDragging && !menu.IsVisible && Native.CoversDock(active,browser!=null && new WindowInteropHelper(browser).Handle==active?-1:own);
         if(conceal && dock.IsVisible)dock.Hide();
@@ -263,7 +264,8 @@ partial class AeroDock : Application {
         var handle=new WindowInteropHelper(dock).Handle;
         HwndSource.FromHwnd(handle).AddHook(delegate(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool handled){
             if(msg==Native.OpenFiles){handled=true;Dispatcher.BeginInvoke(new Action(()=>ShowFiles()));}
-            if(msg==0x312 || msg==Native.ToggleLauncher){handled=true;Dispatcher.BeginInvoke(new Action(Toggle));}return IntPtr.Zero;
+            if(msg==0x312 && w.ToInt32()==2){handled=true;Dispatcher.BeginInvoke(new Action(ManualPick));}
+            else if(msg==0x312 || msg==Native.ToggleLauncher){handled=true;Dispatcher.BeginInvoke(new Action(Toggle));}return IntPtr.Zero;
         });
         Native.RegisterHotKey(handle,1,0x4003,32);
         if(!test){
@@ -278,7 +280,12 @@ partial class AeroDock : Application {
         visibilityTimer.Start();
         if(released)Native.SetTrayStrip(true);
         fileIndex.Start(test);
+        redirectFolders=!test && File.Exists(redirectOption);
         if(!test && File.Exists(revealOption))EnableReveals(true);
+        if(!test){
+            dialogHotkey=Native.RegisterHotKey(handle,2,0x4003,0x4F);
+            if(File.Exists(dialogsOption))EnableDialogs(true);
+        }
         timer.Tick+=(s,e)=>{
             IndexTick();
             if(hidden && Native.IsWindowVisible(Native.Tray))Native.ShowWindow(Native.Tray,0);
@@ -288,7 +295,7 @@ partial class AeroDock : Application {
         timer.Start();
     }
     protected override void OnExit(ExitEventArgs e){
-        EnableReveals(false);TransferQueue.Stop();Native.ReleaseWindowsKey();
+        EnableDialogs(false);EnableReveals(false);TransferQueue.Stop();Native.ReleaseWindowsKey();
         visibilityTimer.Stop();timer.Stop();if(hidden)Native.RestoreTray(released);fileIndex.Dispose();base.OnExit(e);
     }
     [STAThread] public static int Main(string[] args){

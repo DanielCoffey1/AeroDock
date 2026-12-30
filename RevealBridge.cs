@@ -77,6 +77,8 @@ partial class AeroDock {
         return GetClassName(window,name,64)>0 && name.ToString()=="CabinetWClass";
     }
     static readonly string revealOption=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"reveal.enabled");
+    readonly string redirectOption=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"redirect-folders.enabled");
+    volatile bool redirectFolders;
     IntPtr revealHook;
     WindowEvent onFrame;
     volatile int revealGeneration;
@@ -102,7 +104,14 @@ partial class AeroDock {
             new Thread(()=>WatchSelection(window,pid,time,generation)){IsBackground=true}.Start();
         }catch(Exception){}
     }
-    static string[] ReadSelection(object windows,IntPtr handle,bool close,string[] expected,uint time){
+    sealed class ExplorerLocation {
+        internal string Folder;
+        internal string[] Selected;
+        internal bool Same(ExplorerLocation other){
+            return other!=null && pathsEqual.Equals(Folder,other.Folder) && Selected.SequenceEqual(other.Selected,pathsEqual);
+        }
+    }
+    ExplorerLocation ReadSelection(object windows,IntPtr handle,ExplorerLocation expected,uint time,int generation){
         dynamic frame=null;
         foreach(dynamic view in (dynamic)windows){
             try{if(new IntPtr((long)view.HWND)!=handle)continue;}catch(Exception){continue;}
@@ -115,7 +124,8 @@ partial class AeroDock {
         if(folder.StartsWith(@"\\") || Special(folder))return null;
         dynamic selected=doc.SelectedItems();
         int count=selected.Count;
-        if(count<1 || count>1024)return null;
+        if(count>1024)return null;
+        if(count==0 && (!redirectFolders || folder.Length<3 || !NameIndex.LocalType(new DriveInfo(folder.Substring(0,3)).DriveType)))return null;
         var paths=new string[count];
         for(int n=0;n<count;n++){
             string file=FolderPath((string)selected.Item(n).Path);
@@ -123,9 +133,10 @@ partial class AeroDock {
             paths[n]=file;
         }
         Array.Sort(paths,pathsEqual);
-        if(close && expected.SequenceEqual(paths,pathsEqual) && Untouched(time) && IsWindowEnabled(handle))
+        var shown=new ExplorerLocation{Folder=folder,Selected=paths};
+        if(shown.Same(expected) && generation==revealGeneration && Untouched(time) && IsWindowEnabled(handle))
             frame.Quit();
-        return paths;
+        return shown;
     }
     void WatchSelection(IntPtr window,int pid,uint time,int generation){
         try{
@@ -133,18 +144,22 @@ partial class AeroDock {
                 if(!pathsEqual.Equals(proc.MainModule.FileName,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe")))return;
             dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
             object windows=shell.Windows();
-            string[] previous=null;
+            ExplorerLocation previous=null;
+            int stable=0;
             for(int attempt=0;attempt<12;attempt++){
                 Thread.Sleep(90);
                 if(!IsWindow(window) || !Untouched(time) || generation!=revealGeneration)return;
-                if(Native.GetForegroundWindow()!=window)continue;
-                string[] items;
-                try{items=ReadSelection(windows,window,false,null,time);}catch(Exception){continue;}
-                if(items==null || previous==null || !items.SequenceEqual(previous,pathsEqual)){previous=items;continue;}
+                if(Native.GetForegroundWindow()!=window){stable=0;continue;}
+                ExplorerLocation items;
+                try{items=ReadSelection(windows,window,null,time,generation);}catch(Exception){stable=0;continue;}
+                if(items==null || !items.Same(previous)){stable=0;previous=items;continue;}
+                // Give /select requests time to populate their selection before routing a bare folder.
+                if(++stable<(items.Selected.Length==0?6:1))continue;
                 Dispatcher.BeginInvoke(new Action(()=>{
                     if(generation!=revealGeneration || !Untouched(time) || Native.GetForegroundWindow()!=window)return;
                     try{
-                        RevealItems(items,()=>{
+                        if(items.Selected.Length==0 && (!redirectFolders || !FolderDefault("Directory")))return;
+                        ShowFiles(items.Folder,null,items.Selected,()=>{
                             if(generation!=revealGeneration || browser==null || !Untouched(time))return;
                             IntPtr self=new WindowInteropHelper(browser).Handle;
                             Task.Run(()=>{
@@ -152,7 +167,7 @@ partial class AeroDock {
                                     var fg=Native.GetForegroundWindow();
                                     if(generation!=revealGeneration || (fg!=window && fg!=self) || !IsWindow(window))return;
                                     dynamic again=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
-                                    ReadSelection((object)again.Windows(),window,true,items,time);
+                                    ReadSelection((object)again.Windows(),window,items,time,generation);
                                 }catch(Exception){}
                             });
                         });

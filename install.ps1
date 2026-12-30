@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$Preview,[switch]$NoStartup,[switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
-$version = '1.19.0'
+$version = '1.20.0'
 $dest = Join-Path $env:LOCALAPPDATA 'AeroDock'
 $exe = Join-Path $dest 'AeroDock.exe'
 $installer = Join-Path $dest 'install.ps1'
@@ -69,7 +69,7 @@ if ($Uninstall) {
     Stop-InstalledDock
     Set-DockLink $startup $false
     Set-DockLink $menu $false
-    foreach ($path in @($exe,$pins,$installer,(Join-Path $dest 'names.idx'),(Join-Path $dest 'names.idx.tmp'),(Join-Path $dest 'quick-access.txt'),(Join-Path $dest 'transfers.dat'),(Join-Path $dest 'transfers.dat.tmp'),(Join-Path $dest 'views.txt'),(Join-Path $dest 'reveal.enabled'),(Join-Path $dest 'appearance.txt'))) {
+    foreach ($path in @($exe,$pins,$installer,(Join-Path $dest 'names.idx'),(Join-Path $dest 'names.idx.tmp'),(Join-Path $dest 'quick-access.txt'),(Join-Path $dest 'transfers.dat'),(Join-Path $dest 'transfers.dat.tmp'),(Join-Path $dest 'views.txt'),(Join-Path $dest 'reveal.enabled'),(Join-Path $dest 'dialogs.enabled'),(Join-Path $dest 'redirect-folders.enabled'),(Join-Path $dest 'appearance.txt'))) {
         if (Test-Path -LiteralPath $path) {Remove-Item -LiteralPath $path}
     }
     if (Test-Path -LiteralPath $key) {Remove-Item -LiteralPath $key}

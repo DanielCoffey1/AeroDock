@@ -371,6 +371,7 @@ partial class AeroDock {
                     else if(ready!=null && Selection.Count==wanted.Count && wanted.SetEquals(Selected()))ready();
                     return;
                 }
+                if(ready!=null && targets!=null && targets.Length==0)ready();
                 var focus=result.FirstOrDefault(r=>String.Equals(r.Full,select,StringComparison.OrdinalIgnoreCase));
                 if(focus!=null){RevealRow(focus);}
             }catch(OperationCanceledException){}
@@ -393,6 +394,7 @@ partial class AeroDock {
         }
         void Explorer(){
             try{
+                allowExplorerUntil=Stopwatch.GetTimestamp()+3*Stopwatch.Frequency;
                 if(One!=null)Reveal(One.Full);
                 else Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,@"..\explorer.exe"),
                     "\""+Current.Path+"\""){UseShellExecute=false});

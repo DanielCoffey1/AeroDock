@@ -195,6 +195,7 @@ partial class AeroDock {
         if(!NameIndex.LocalType(new DriveInfo(path.Substring(0,3)).DriveType))throw new IOException("This drive is unavailable.");
         if(Directory.Exists(path)){OpenLocation(path);return;}
         if(!File.Exists(path))throw new IOException("Pinned item unavailable. If it moved, unpin it and drag it here again.");
+        if(TryBrowseArchive(path))return;
         string ext=Path.GetExtension(path).ToLowerInvariant();
         if(ext!=".lnk" && ext!=".url" && ext!=".exe" && !Direct(item) &&
             MessageBox.Show("Open this file with Windows?\n\n"+path,"AeroDock",MessageBoxButton.YesNo,
