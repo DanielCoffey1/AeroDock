@@ -107,13 +107,13 @@ internal static class Native {
     interface ImageFactory { void GetImage(System.Drawing.Size size, uint flags,out IntPtr bitmap); }
     [DllImport("shell32.dll",CharSet=CharSet.Unicode,PreserveSig=false)]
     static extern void SHCreateItemFromParsingName(string path,IntPtr context,ref Guid iid,[MarshalAs(UnmanagedType.Interface)] out ImageFactory factory);
-    internal static ImageSource Icon(string path) {
+    internal static ImageSource Icon(string path,int size=48,uint flags=4) {
         IntPtr bmp=IntPtr.Zero;
         ImageFactory f=null;
         try {
             Guid id=typeof(ImageFactory).GUID;
             SHCreateItemFromParsingName(path,IntPtr.Zero,ref id,out f);
-            f.GetImage(new System.Drawing.Size(48,48),4,out bmp);
+            f.GetImage(new System.Drawing.Size(size,size),flags,out bmp);
             using(var b=System.Drawing.Image.FromHbitmap(bmp)){
                 var bytes=new byte[b.Width*b.Height*4];
                 var header=new int[12];

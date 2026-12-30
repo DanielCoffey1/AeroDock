@@ -23,6 +23,7 @@ partial class AeroDock {
     }
     void Open(Item item,bool reveal=false){
         try{
+            if(item.PathShortcut){OpenPin(item);menu.Hide();return;}
             if(item==filesApp){ShowFiles();return;}
             if(item.Local){
                 if(!File.Exists(item.Id) && !Directory.Exists(item.Id) && item.Id.Length<260)throw new IOException("This item has moved or is no longer available.");

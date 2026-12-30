@@ -96,7 +96,7 @@ partial class AeroDock {
         }
     }
     bool SavePins(){
-        return SaveLines(pinFile,pins.Select(a=>a.Id=="Microsoft.Windows.Explorer"?"native:explorer":a.LocalExe?"exe:"+a.Id:apps.Count(b=>b.Name==a.Name)>1 || a.Name.StartsWith("#")?a.Id:a.Name));
+        return SaveLines(pinFile,pins.Select(a=>a.PathShortcut?"path:"+a.Id:a.Id=="Microsoft.Windows.Explorer"?"native:explorer":a.LocalExe?"exe:"+a.Id:apps.Count(b=>b.Name==a.Name)>1 || a.Name.StartsWith("#")?a.Id:a.Name));
     }
     void Redraw(){signature=null;RefreshDock();}
     void SaveAppearance(){

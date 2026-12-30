@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.9.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.10.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -24,8 +24,9 @@ partial class AeroDock : Application {
         public dynamic ShellItem;
         public ImageSource Image;
         public IntPtr Handle;
-        public bool LocalExe, Local, Folder;
+        public bool PathShortcut,LocalExe, Local, Folder;
         public ImageSource Picture() {
+            if(PathShortcut)return Image;
             return Image ?? (Image=Native.Icon("shell:AppsFolder\\"+Id));
         }
     }
@@ -45,7 +46,7 @@ partial class AeroDock : Application {
         if(pressed!=null || popupOpen)return;
         var active=Native.GetForegroundWindow();
         if(active==IntPtr.Zero)return;
-        bool conceal=!menu.IsVisible && Native.CoversDock(active,browser!=null && new WindowInteropHelper(browser).Handle==active?-1:own);
+        bool conceal=!filesDragging && !menu.IsVisible && Native.CoversDock(active,browser!=null && new WindowInteropHelper(browser).Handle==active?-1:own);
         if(conceal && dock.IsVisible)dock.Hide();
         else if(!conceal && !dock.IsVisible){
             RefreshDock();dock.Show();
@@ -114,7 +115,7 @@ partial class AeroDock : Application {
                 }
             } catch(System.Runtime.InteropServices.COMException){}
         }
-        filesApp.Image=Native.Icon("shell:AppsFolder\\Microsoft.Windows.Explorer")??Native.Icon(Browser.Home);
+        filesApp.Image=Native.Icon("shell:AppsFolder\\Microsoft.Windows.Explorer")??Native.Icon(Pane.Home);
         apps.Add(filesApp);
         apps.Sort((a,b)=>String.Compare(a.Name,b.Name,true));
         LoadPreferences();
@@ -130,6 +131,9 @@ partial class AeroDock : Application {
             if(name=="native:explorer"){explicitExplorer=true;name="Microsoft.Windows.Explorer";}
             var a=apps.FirstOrDefault(x=>x.Id==name || String.Equals(x.Name,name,StringComparison.OrdinalIgnoreCase) ||
                 (name=="File Explorer" && x.Id=="Microsoft.Windows.Explorer"));
+            if(a==null && name.StartsWith("path:",StringComparison.Ordinal)){
+                a=PathPin(name.Substring(5),true);if(a!=null && !apps.Contains(a))apps.Add(a);
+            }
             if(a==null && name.StartsWith("exe:",StringComparison.Ordinal)){
                 a=LocalProgram(name.Substring(4));if(a!=null && !apps.Contains(a))apps.Add(a);
             }
@@ -271,7 +275,7 @@ partial class AeroDock : Application {
         MakeMenu();
         var fit=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,Child=strip};
         dock=Glass("AeroDock",new Border{Child=fit,Padding=new Thickness(7,1,7,1),Background=dockBrush});
-        dock.Height=48;dock.ShowActivated=false;
+        EnableDrops();dock.Height=48;dock.ShowActivated=false;
         dock.Closed+=(s,e)=>Shutdown();
         dock.MouseRightButtonUp+=(s,e)=>ShowPreferences();
         dock.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape && pressed!=null){e.Handled=true;FinishDrag(false);}};

@@ -27,10 +27,101 @@ partial class AeroDock {
         }
         if(browser.WindowState==WindowState.Minimized)browser.WindowState=WindowState.Normal;
         browser.Activate();Native.SetForegroundWindow(new WindowInteropHelper(browser).Handle);
-        if(path!=null || browser.Current==null)browser.Visit(path??Browser.Home,select);
+        if(path!=null || browser.Active.Current==null)browser.Active.Visit(path??Pane.Home,select);
         signature=null;
     }
     sealed class Browser : Window {
+        readonly Grid layout=new Grid();
+        readonly Button split;
+        internal Pane Active,LeftPane,RightPane;
+        readonly NameIndex index;
+        internal Browser(NameIndex names){
+            index=names;Title="AeroFiles";Background=Ink("#141A22");FontFamily=new FontFamily("Segoe UI");
+            Width=Math.Min(1180,SystemParameters.WorkArea.Width*.92);Height=Math.Min(750,SystemParameters.WorkArea.Height*.88);
+            MinWidth=820;MinHeight=450;WindowStartupLocation=WindowStartupLocation.CenterScreen;
+            SourceInitialized+=(s,e)=>{int dark=1;Native.DwmSetWindowAttribute(new WindowInteropHelper(this).Handle,20,ref dark,4);};
+            var root=new DockPanel();Content=root;
+            var top=new DockPanel{Margin=new Thickness(18,12,18,0)};
+            Place(top,Heading("AeroFiles",20),Dock.Left);
+            split=Command("Split view","Toggle split view   F3",ToggleSplit,true);Place(top,split,Dock.Right);
+            Place(top,Command("Preview","Quick preview   Space",()=>Active.PreviewFile()),Dock.Right);
+            var hint=Label("Space to preview   •   F3 to split",12);hint.Foreground=Ink("#A1B8CD");
+            hint.Margin=new Thickness(22,0,0,0);top.Children.Add(hint);Place(root,top,Dock.Top);
+            root.Children.Add(layout);
+            layout.ColumnDefinitions.Add(new ColumnDefinition{MinWidth=385});
+            layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(0)});
+            layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(0)});
+            LeftPane=Active=MakePane(0);
+            var divider=new GridSplitter{HorizontalAlignment=HorizontalAlignment.Stretch,Background=Ink("#34485D"),
+                ResizeDirection=GridResizeDirection.Columns,ResizeBehavior=GridResizeBehavior.PreviousAndNext};
+            Grid.SetColumn(divider,1);layout.Children.Add(divider);
+            Activated+=(s,e)=>{LeftPane.Drives();if(RightPane!=null)RightPane.Drives();};
+            Closed+=(s,e)=>{LeftPane.StopPane();if(RightPane!=null)RightPane.StopPane();};
+            PreviewKeyDown+=(s,e)=>{
+                if(e.Key==Key.F3){e.Handled=true;ToggleSplit();}
+                else if(e.Key==Key.F6 && RightPane!=null){e.Handled=true;ActivatePane(Active==LeftPane?RightPane:LeftPane);Active.FocusList();}
+                else if(!Active.IsKeyboardFocusWithin && e.Key!=Key.Enter)Active.Keys(s,e);
+            };
+            Loaded+=(s,e)=>Active.FocusList();
+        }
+        Pane MakePane(int column){
+            var p=new Pane(this,index);
+            Grid.SetColumn(p,column);layout.Children.Add(p);
+            p.PreviewMouseDown+=(s,e)=>ActivatePane(p);
+            p.GotKeyboardFocus+=(s,e)=>ActivatePane(p);
+            return p;
+        }
+        void ActivatePane(Pane pane){
+            Active=pane;
+            LeftPane.Mark(RightPane!=null,Active==LeftPane);
+            if(RightPane!=null)RightPane.Mark(true,Active==RightPane);
+        }
+        internal void ToggleSplit(){
+            if(RightPane!=null){RemovePane(RightPane);return;}
+            RightPane=MakePane(2);
+            layout.ColumnDefinitions[1].Width=new GridLength(5);
+            layout.ColumnDefinitions[2].MinWidth=385;
+            layout.ColumnDefinitions[2].Width=new GridLength(1,GridUnitType.Star);
+            RightPane.Visit(LeftPane.Current.Path);
+            split.Content="Single view";ActivatePane(RightPane);RightPane.FocusList();
+        }
+        internal void RemovePane(Pane pane){
+            if(RightPane==null){Close();return;}
+            pane.StopPane();layout.Children.Remove(pane);
+            if(pane==LeftPane){LeftPane=RightPane;Grid.SetColumn(LeftPane,0);}
+            RightPane=null;
+            layout.ColumnDefinitions[0].Width=new GridLength(1,GridUnitType.Star);
+            layout.ColumnDefinitions[2].MinWidth=0;
+            layout.ColumnDefinitions[1].Width=layout.ColumnDefinitions[2].Width=new GridLength(0);
+            split.Content="Split view";ActivatePane(LeftPane);LeftPane.FocusList();
+        }
+    }
+    sealed partial class Pane : UserControl {
+        readonly Browser host;
+        ScrollViewer sidebar;
+        internal void FocusList(){grid.Focus();}
+        internal void Mark(bool dual,bool active){
+            sidebar.Visibility=dual?Visibility.Collapsed:Visibility.Visible;
+            BorderThickness=new Thickness(0,2,0,0);BorderBrush=dual && active?Ink("#85D7FF"):Brushes.Transparent;
+        }
+        void Fit(){
+            bool compact=ActualWidth<850;
+            grid.Columns[2].Visibility=ActualWidth<545 && !Searching?Visibility.Collapsed:Visibility.Visible;
+            grid.Columns[3].Visibility=compact || Searching?Visibility.Collapsed:Visibility.Visible;
+            grid.Columns[4].Visibility=ActualWidth<525 || Searching?Visibility.Collapsed:Visibility.Visible;
+            search.Width=ActualWidth<550?115:178;
+            SizeColumns();
+        }
+        void SizeColumns(){
+            if(grid.ActualWidth<=0)return;
+            double available=grid.ActualWidth-78;
+            if(grid.Columns[3].Visibility==Visibility.Visible)available-=162;
+            if(grid.Columns[4].Visibility==Visibility.Visible)available-=98;
+            double secondary=grid.Columns[2].Visibility==Visibility.Visible?Math.Max(85,Math.Floor(available*(Searching?.48:.34))):0;
+            grid.Columns[1].Width=new DataGridLength(Math.Max(128,available-secondary));
+            if(secondary>0)grid.Columns[2].Width=new DataGridLength(secondary);
+        }
+
         internal static readonly string Home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         internal sealed class Page {
             internal string Path,Term="";
@@ -40,7 +131,7 @@ partial class AeroDock {
             public string Full{get;set;}
             public string Name{get;set;}
             public bool Folder{get;set;}
-            public FrameworkElement Glyph{get{var glyph=FileGlyph(Folder);glyph.Width=17;glyph.Height=16;return glyph;}}
+            public FrameworkElement Glyph{get{return Thumbnail(this);}}
             public string Location{get;set;}
             public DateTime? Modified{get;set;}
             public long? Bytes{get;set;}
@@ -59,7 +150,7 @@ partial class AeroDock {
         readonly TextBox address=Field("Folder path   •   Ctrl+L"),search=Field("Search all drives   •   Ctrl+F");
         readonly DataGrid grid=new DataGrid{AutoGenerateColumns=false,IsReadOnly=true,CanUserAddRows=false,CanUserDeleteRows=false,
             CanUserReorderColumns=false,CanUserResizeRows=false,HeadersVisibility=DataGridHeadersVisibility.Column,
-            EnableRowVirtualization=true,RowHeight=34,GridLinesVisibility=DataGridGridLinesVisibility.None,
+            EnableRowVirtualization=true,RowHeight=46,GridLinesVisibility=DataGridGridLinesVisibility.None,
             BorderThickness=new Thickness(0),Foreground=Brushes.White,Background=Ink("#191F28"),RowBackground=Ink("#191F28"),
             AlternatingRowBackground=Ink("#1D2430"),FontSize=14,SelectionUnit=DataGridSelectionUnit.FullRow};
         readonly TextBlock status=Label("",12);
@@ -100,17 +191,24 @@ partial class AeroDock {
             }
             if(property=="Modified")binding.StringFormat="g";
             grid.Columns.Add(new DataGridTextColumn{Header=caption,Binding=binding,SortMemberPath=sort??property,
-                Width=width<0?new DataGridLength(-width,DataGridLengthUnitType.Star):new DataGridLength(width),
+                Width=width<0?new DataGridLength(160):new DataGridLength(width),
                 ElementStyle=TextStyle(property=="Name"?Brushes.White:Ink("#C1CDDC"))});
         }
-        internal Browser(NameIndex index){
-            names=index;Title="AeroFiles";Background=Ink("#141A22");FontFamily=new FontFamily("Segoe UI");
-            Width=Math.Min(1120,SystemParameters.WorkArea.Width*.9);Height=Math.Min(710,SystemParameters.WorkArea.Height*.83);
-            MinWidth=800;MinHeight=430;WindowStartupLocation=WindowStartupLocation.CenterScreen;
-            SourceInitialized+=(s,e)=>{int dark=1;Native.DwmSetWindowAttribute(new WindowInteropHelper(this).Handle,20,ref dark,4);};
+        internal Pane(Browser owner,NameIndex index){
+            host=owner;names=index;Focusable=false;
             var body=new DockPanel{Margin=new Thickness(16,14,16,10)};Content=body;
             var top=new DockPanel{Margin=new Thickness(0,0,0,12)};
-            var brand=Heading("AeroFiles",19);brand.Width=166;Place(top,brand,Dock.Left);
+            var locations=Command("Home","Home • right-click for locations",()=>Visit(Home));
+            locations.ContextMenu=new ContextMenu();
+            locations.ContextMenuOpening+=(s,e)=>{
+                locations.ContextMenu.Items.Clear();
+                foreach(var link in side.Children.OfType<Button>()){
+                    string target=link.ToolTip as string;
+                    var option=new MenuItem{Header=target};
+                    option.Click+=(sender,args)=>Visit(target);locations.ContextMenu.Items.Add(option);
+                }
+            };
+            Place(top,locations,Dock.Left);
             Place(top,Command("+","New tab   Ctrl+T",()=>NewPage(Home)),Dock.Right);
             top.Children.Add(new ScrollViewer{Content=tabs,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,MaxHeight=50});Place(body,top,Dock.Top);
@@ -121,13 +219,13 @@ partial class AeroDock {
             Place(nav,Command("↻","Refresh   F5",()=>LoadRows()),Dock.Left);
             search.Width=235;search.Margin=new Thickness(12,0,0,0);
             var find=new Grid();find.Children.Add(search);
-            var prompt=Label("Search all drives    Ctrl+F",13);prompt.Margin=new Thickness(24,0,0,0);
+            var prompt=Label("Search drives",13);prompt.Margin=new Thickness(24,0,0,0);
             prompt.Opacity=.65;prompt.IsHitTestVisible=false;find.Children.Add(prompt);Place(nav,find,Dock.Right);
             address.Margin=new Thickness(10,0,0,0);nav.Children.Add(address);Place(body,nav,Dock.Top);
             status.Foreground=Ink("#AFC5DA");status.Margin=new Thickness(6,10,0,2);Place(body,status,Dock.Bottom);
-            Place(body,new ScrollViewer{Content=side,Width=166,Margin=new Thickness(0,0,12,0),
+            Place(body,sidebar=new ScrollViewer{Content=side,Width=166,Margin=new Thickness(0,0,12,0),
                 VerticalScrollBarVisibility=ScrollBarVisibility.Auto},Dock.Left);
-            var tools=Bar();Place(body,tools,Dock.Top);
+            var tools=new WrapPanel{Margin=new Thickness(0,0,0,9)};Place(body,tools,Dock.Top);
             Add(tools,"+ Folder","New folder   Ctrl+Shift+N",()=>Edit(true),true);
             Add(tools,"Cut","Cut   Ctrl+X",()=>Copy(true));Add(tools,"Copy","Copy   Ctrl+C",()=>Copy(false));
             Add(tools,"Paste","Paste   Ctrl+V",Paste);Add(tools,"Rename","Rename   F2",()=>Edit(false));
@@ -138,21 +236,23 @@ partial class AeroDock {
             header.Setters.Add(new Setter(Control.ForegroundProperty,Ink("#BDD4EB")));
             header.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(8,8,0,8)));
             grid.ColumnHeaderStyle=header;
-            Column("","Glyph",42);Column("Name","Name",-1.3);Column("Type","Location",-1);
+            Column("","Glyph",54);Column("Name","Name",-1.3);Column("Type","Location",-1);
             Column("Modified","Modified",162);Column("Size","Size",98,"Bytes");
             grid.Resources[SystemColors.HighlightBrushKey]=Ink("#305577");
             grid.Resources[SystemColors.InactiveSelectionHighlightBrushKey]=Ink("#32455A");
             VirtualizingPanel.SetVirtualizationMode(grid,VirtualizationMode.Recycling);
+            grid.SizeChanged+=(s,e)=>{if(Current!=null)SizeColumns();};
+            WireDrag();
             grid.AllowDrop=true;
             grid.DragOver+=(s,e)=>{
-                e.Effects=!Searching && e.Data.GetDataPresent(DataFormats.FileDrop) && (e.AllowedEffects&DragDropEffects.Copy)!=0?DragDropEffects.Copy:DragDropEffects.None;
+                e.Effects=!ownDrag && !Searching && e.Data.GetDataPresent(DataFormats.FileDrop) && (e.AllowedEffects&DragDropEffects.Copy)!=0?DragDropEffects.Copy:DragDropEffects.None;
                 e.Handled=true;
             };
             grid.Drop+=(s,e)=>{
                 e.Handled=true;
-                if(Searching || busy)return;
+                if(ownDrag || Searching || busy){e.Effects=DragDropEffects.None;return;}
                 var paths=e.Data.GetData(DataFormats.FileDrop) as string[];
-                if(paths!=null && paths.Length>0 && MessageBox.Show(this,"Copy "+paths.Length+" item(s) into "+Current.Path+"?",
+                if(paths!=null && paths.Length>0 && MessageBox.Show(host,"Copy "+paths.Length+" item(s) into "+Current.Path+"?",
                     "AeroFiles",MessageBoxButton.YesNo)==MessageBoxResult.Yes){e.Effects=DragDropEffects.Copy;Run(2,paths);}
                 else e.Effects=DragDropEffects.None;
             };
@@ -163,6 +263,7 @@ partial class AeroDock {
             };
             var menu=new ContextMenu();grid.ContextMenu=menu;
             Action<string,Action> action=(label,run)=>{var m=new MenuItem{Header=label};m.Click+=(s,e)=>run();menu.Items.Add(m);};
+            action("Quick preview",PreviewFile);
             action("Open",Launch);action("Open folder in new tab",()=>{if(One!=null && One.Folder)NewPage(One.Full);});
             action("Show containing folder",()=>{if(One!=null)Visit(One.Full.Substring(0,Math.Max(3,One.Full.LastIndexOf('\\'))),One.Full);});
             action("Cut",()=>Copy(true));action("Copy",()=>Copy(false));action("Paste",Paste);
@@ -176,10 +277,11 @@ partial class AeroDock {
                 if(Current==null || loading!=null || busy)return;
                 if(Searching?revision!=names.Version:stale)LoadRows(null,false,true);
             };
-            changes.Start();Sidebar();Activated+=(s,e)=>Drives();
-            Closed+=(s,e)=>{closed=true;changes.Stop();Cancel();Unwatch();};
+            changes.Start();Sidebar();Drives();SizeChanged+=(s,e)=>{if(Current!=null)Fit();};
         }
-        async void Drives(){
+        internal void StopPane(){closed=true;changes.Stop();Cancel();Unwatch();
+        }
+        internal async void Drives(){
             try{
                 roots=await Task.Run(()=>DriveInfo.GetDrives().Where(d=>NameIndex.LocalType(d.DriveType) && d.IsReady).Select(d=>d.Name).ToArray());
                 if(!closed)Sidebar();
@@ -216,7 +318,7 @@ partial class AeroDock {
         }
         void ClosePage(Page p){
             int i=pages.IndexOf(p);if(i<0)return;pages.Remove(p);
-            if(pages.Count==0){Close();return;}
+            if(pages.Count==0){host.RemovePane(this);return;}
             if(p==Current)Switch(pages[Math.Min(i,pages.Count-1)]);else Tabs();
         }
         void Tabs(){
@@ -292,7 +394,7 @@ partial class AeroDock {
                 if(!refresh)grid.ItemsSource=null;
                 status.Text=find?"Searching the AeroDock index…":"Opening "+path;
                 grid.Columns[2].Header=find?"Location":"Type";
-                grid.Columns[3].Visibility=grid.Columns[4].Visibility=find?Visibility.Collapsed:Visibility.Visible;
+                Fit();
                 if(typing)await Task.Delay(100,token);
                 if(!find && !path.StartsWith(@"\\"))Watch(path);
                 var result=await Task.Run(()=>find?names.Search(term,0,token).Select(x=>new Row{
@@ -319,7 +421,7 @@ partial class AeroDock {
             try{
                 if(row.Full.Length>=260)throw new IOException("Long path. Use Windows File Explorer.");
                 if(!File.Exists(row.Full))throw new IOException("This file is no longer available.");
-                if(!Direct(new Item{Id=row.Full}) && MessageBox.Show(this,"Open this file with Windows?\n\n"+row.Full,
+                if(!Direct(new Item{Id=row.Full}) && MessageBox.Show(host,"Open this file with Windows?\n\n"+row.Full,
                     "AeroFiles",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
                 Process.Start(new ProcessStartInfo(row.Full){UseShellExecute=true});
             }catch(Exception ex){status.Text=ex.Message;}
@@ -346,7 +448,7 @@ partial class AeroDock {
             var row=One;
             if(!create && row.Full.Length>=260){status.Text="Long path. Use Windows File Explorer.";return;}
             string parent=create?Current.Path:Path.GetDirectoryName(row.Full);
-            var dialog=new Window{Title=create?"New folder":"Rename",Owner=this,Width=435,SizeToContent=SizeToContent.Height,
+            var dialog=new Window{Title=create?"New folder":"Rename",Owner=host,Width=435,SizeToContent=SizeToContent.Height,
                 ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#192331")};
             var body=new StackPanel{Margin=new Thickness(18)};dialog.Content=body;
             var input=Field("Name");input.Text=create?"New folder":row.Name;
@@ -408,10 +510,10 @@ partial class AeroDock {
             if(busy || files.Length==0)return;
             busy=true;
             try{
-                bool done=await Transfer(new WindowInteropHelper(this).Handle,kind,files,kind==3?null:Current.Path);
+                bool done=await Transfer(new WindowInteropHelper(host).Handle,kind,files,kind==3?null:Current.Path);
                 if(done && clear && Clipboard.ContainsFileDropList() && Clipboard.GetFileDropList().Cast<string>().SequenceEqual(files))Clipboard.Clear();
                 if(!closed){LoadRows();if(!done)status.Text="Operation canceled.";}
-            }catch(Exception ex){if(!closed)MessageBox.Show(this,ex.Message,"AeroFiles");}
+            }catch(Exception ex){if(!closed)MessageBox.Show(host,ex.Message,"AeroFiles");}
             finally{busy=false;}
         }
         void Paste(){
@@ -427,10 +529,10 @@ partial class AeroDock {
         void Delete(){
             var paths=Selected();
             if(paths.Length==0 || busy)return;
-            if(MessageBox.Show(this,"Delete "+(paths.Length==1?paths[0]:paths.Length+" selected items")+"?\n\nWindows uses the Recycle Bin when available. Other deletions can be permanent.",
+            if(MessageBox.Show(host,"Delete "+(paths.Length==1?paths[0]:paths.Length+" selected items")+"?\n\nWindows uses the Recycle Bin when available. Other deletions can be permanent.",
                 "AeroFiles",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes)Run(3,paths);
         }
-        void Keys(object sender,KeyEventArgs e){
+        internal void Keys(object sender,KeyEventArgs e){
             var key=e.Key==Key.System?e.SystemKey:e.Key;
             var mods=Keyboard.Modifiers;
             if(mods==ModifierKeys.Control && key==Key.L){address.Focus();address.SelectAll();}
@@ -449,6 +551,7 @@ partial class AeroDock {
             else if(mods==ModifierKeys.Control && key==Key.X)Copy(true);
             else if(mods==ModifierKeys.Control && key==Key.V)Paste();
             else if(mods!=ModifierKeys.None)return;
+            else if(key==Key.Space)PreviewFile();
             else if(key==Key.Enter && grid.IsKeyboardFocusWithin)Launch();
             else if(key==Key.Back)Up();
             else if(key==Key.Delete && grid.IsKeyboardFocusWithin)Delete();

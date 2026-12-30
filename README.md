@@ -14,7 +14,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads ten files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads eleven files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -42,11 +42,19 @@ Preview runs above the current taskbar without installation. Click the blue Star
 
 Open **AeroFiles** from the launcher, the folder pin or **Win+E**. The existing File Explorer pin takes you to AeroFiles on upgrade. You can pin Windows File Explorer separately in Dock settings. AeroFiles shares the AeroDock process and filename index. Closing its window leaves the dock running.
 
+- Press **F3** or choose **Split view** to browse two folders side by side. Each pane has its own tabs, history and search. Click a pane or press **F6** to switch. Drag the divider to resize. Right-click **Home** for locations in compact view. Drag files into the other pane to copy them after confirmation. **Single view** closes the right pane.
+- Visible media rows load thumbnails in the background. Select a file and press **Space** or choose **Preview**. Press **Space** or **Esc** to close. Images and media use Windows thumbnail providers, so formats such as PDF and video may only show a still or file details. Text previews show up to 32,768 characters. Offline placeholders, network paths and unsupported formats fall back to icons or details.
 - Use the sidebar to browse common folders and drives. **Ctrl+L** focuses the path bar, **Alt+Left/Right** goes back or forward, **Alt+Up** goes up a level and **F5** reloads the folder. Select a column heading to sort. Directory listings load in the background and the grid reuses rows as you scroll.
 - **Ctrl+T** opens a Home tab, **Ctrl+Tab** switches tabs and **Ctrl+W** closes one. Right-click a folder to open it in a new tab.
 - **Ctrl+F** searches the shared index across local drives. Right-click a result to show its containing folder. **Esc** clears the search. During indexing, results may be incomplete.
 - Use **Ctrl+C/X/V** to copy, cut and paste. Dragging files from Explorer onto the list offers to copy them to the displayed folder. **Ctrl+Shift+N** creates a folder. **F2** renames one item. **Delete** asks for confirmation. Windows may permanently delete items where recycling is unavailable. Let transfers finish before exiting or updating AeroDock.
 - The **Explorer** button opens Windows File Explorer for the current location or selection. Use it for shell extensions, very long paths or advanced operations. Windows folder associations remain unchanged. Win+E returns to Windows when AeroDock exits.
+
+## Drag to pin
+
+Drag one or more local files, folders, executables or shortcut files (**.lnk** or **.url**) from the desktop, Windows File Explorer or AeroFiles onto the dock. Drop near the desired position. If Windows File Explorer is maximized and the dock is hidden, restore its window first. AeroFiles shows the dock during a drag.
+
+Pinning keeps the original in place. A pin points to the original path, so keep shortcuts where they are. If you move one, right-click to unpin it and drag it back from the new location. Clicking a shortcut uses the Windows default action, including game launchers. Only pin and open shortcuts you trust. Pins remain local to your account.
 
 ## Search and power
 
@@ -97,4 +105,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the ten build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the eleven build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
