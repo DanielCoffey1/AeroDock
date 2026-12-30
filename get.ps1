@@ -1,23 +1,24 @@
-# AeroDock 1.8.0. Download only the nine inputs needed to build and install.
+# AeroDock 1.9.0. Download only the ten inputs needed to build and install.
 & {
     $ErrorActionPreference = 'Stop'
-    $base = 'https://raw.githubusercontent.com/DanielCoffey1/AeroDock/eee98ce7a7e5bf93334431dc1440daf845f8489d'
+    $base = 'https://raw.githubusercontent.com/DanielCoffey1/AeroDock/fa8b37c15f9baac55e02738a4aec3c8f0b77ffca'
     $expected = @{
-        'AeroDock.cs' = '865C4A3B3C06E66D4FBAD6CBEF783804A200D1559AFFBAC988D5DC4054FDD758'
-        'build.ps1' = '5D91349E761B7E4AB73F456CD9AD2A09935B66887A6B52781ABBF57932442BD4'
-        'DockActions.cs' = '18C1BBDE0C7713221D1D90ACC10171509556AACF6715ABB99030EFF4BE0FFB16'
+        'AeroDock.cs' = '2EC7873E74B5D9FC1DE30FDDDCEF8D5311F1605DC95838384CBBFF10EC7E2853'
+        'AeroFiles.cs' = 'FE9B5EC6E9CABEF4A4E642BEC8E9DF31B950BF49BB63A0FAA12978590AA9DBD9'
+        'build.ps1' = '9585A991EE734C1B72F1A2FEC80182F7CE68E9F560D82D8699814A438AEEB98D'
+        'DockActions.cs' = '275513B2B6ED0D925119F11C4E9F1425C3DF3F9804983BCE55F586820D69F4BE'
         'DriveSearch.cs' = 'DA5CCD18AF2423A178479B46AFCB337B27FDBF549E96075508CC4CF28D660A13'
-        'FileSearch.cs' = '55532D90AEACFC8C930CECAA6257DD5BE408BC2185205E3AA04394D68C667461'
-        'install.ps1' = '54F877EBBBEBA0D55A569C140CED6EE73D7C55A8F59D3AB3F49799A667AE1D45'
+        'FileSearch.cs' = 'B7070203E8DED61BA54227A9F7A21862D157985FF7A83717AAFCEC23ED4A5AEB'
+        'install.ps1' = '09F27C4B1A8B481E2B01827464F8C445FD541EEE4943CBF53FE78A285BC4B950'
         'Launcher.cs' = '9EABFA4EC8BCD9B305937257761E0541BB1F463391FD5530FE971C11D1D2BD38'
-        'Native.cs' = '17E0290A010F5C57ECCE370141C0679696AF1EA26FB6EE5609229F7A980A9A2A'
-        'Settings.cs' = '5096F38CC9A51723CE6AB9373591567BDCCE213BA1604578288942D3BB05EB0D'
+        'Native.cs' = '9BDFD77828C32222EF371B6C178511304AF3EC4AF49AA5643A7E8A3F3E858D88'
+        'Settings.cs' = '4B6D4DB928CFA578877558BA88BED37B4D077B7512751916A2AF226E2E1B8E45'
     }
     $dir = Join-Path ([IO.Path]::GetTempPath()) ('AeroDock-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $dir | Out-Null
     $client = New-Object System.Net.WebClient
     try {
-        Write-Host 'Downloading AeroDock 1.8.0...'
+        Write-Host 'Downloading AeroDock 1.9.0...'
         foreach ($name in $expected.Keys) {
             $path = Join-Path $dir $name
             $client.DownloadFile("$base/$name",$path)
