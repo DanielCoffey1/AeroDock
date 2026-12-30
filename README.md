@@ -12,7 +12,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads six files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads seven files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -35,6 +35,14 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 -Pre
 ```
 
 Preview runs above the current taskbar without installation. Click the blue Start icon or press **Ctrl+Alt+Space**. Choose **Exit dock** before installing. Omit `-Preview` to install, or replace it with `-NoStartup` to skip automatic startup. RemoteSigned applies only to the new PowerShell process.
+
+## Search and power
+
+Press the Windows key and type an app name or a setting. Use the arrow keys and Enter or click a result. A gear icon and **Windows settings** label identify pages that open directly in the Settings app. Try **Wi-Fi**, **volume**, **screen resolution**, **add or remove programs**, or **Windows Update**.
+
+Search uses a built-in English catalog of 83 [Windows Settings destinations](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings). Availability varies by hardware, Windows version and policy. Searching never initiates a PC power action.
+
+Select the **power icon** at the bottom right of the launcher for **Lock**, **Sleep**, **Sign out**, **Restart**, or **Shut down**. Confirm your choice or select **Cancel**. Save work before signing out, restarting or shutting down. AeroDock does not force apps to close. Sleep depends on PC support. In preview mode you can inspect the prompts but cannot execute the actions. **Exit dock** closes only AeroDock.
 
 ## Customize and use
 
@@ -69,4 +77,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the six build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the seven build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
