@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using System.Diagnostics;
 using System.Collections.Generic;
-using System.Data.OleDb;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -46,7 +45,15 @@ partial class AeroDock {
         }
         query.Focus();Filter();
     }
-    async void Filter(){
+    int displayedVersion;
+    TextBlock indexLabel;
+    void IndexTick(){
+        if(indexLabel!=null)indexLabel.Text=fileIndex.Status;
+        if(menu.IsVisible && running==null && displayedVersion!=fileIndex.Version &&
+            scope!=1 && scope!=2 && query.Text.Trim().Length>=(scope==0?2:1))Filter(true);
+    }
+    async void Filter(bool refresh=false){
+        displayedVersion=fileIndex.Version;
         if(running!=null)running.Cancel();
         if(!menu.IsVisible)return;
         var source=running=new CancellationTokenSource();
@@ -56,43 +63,24 @@ partial class AeroDock {
             var builtins=scope>=3?new List<Item>():q.Length==0 && scope==2?pages.OrderBy(x=>x.Name).ToList():
                 Lookup(q).Where(x=>scope==0 || (scope==1)==(x.Keywords==null)).ToList();
             bool search=scope!=1 && scope!=2 && q.Length>=(scope==0?2:1);
-            note.Text=search?"Searching this PC…":scope>=3?"Type a name to search this PC":"↑ ↓  Select     Enter  Open     Esc  Close";
-            Render(builtins,null,search);
+            if(!refresh){
+                note.Text=search?"Searching this PC…":scope>=3?"Type a name to search this PC":"↑ ↓  Select     Enter  Open     Esc  Close";
+                Render(builtins,null,search);
+            }
             if(!search)return;
-            await Task.Delay(180,token);
+            if(!refresh)await Task.Delay(35,token);
             int filter=scope;
-            var roots=await Task.Run(()=>DriveQuery.LocalRoots(),token);
-            token.ThrowIfCancellationRequested();
-            if(roots.Length==0){note.Text="No ready local drives";Render(builtins,null,false);return;}
-            var scan=new DriveQuery(q,filter,roots,token);
-            var task=scan.Run();
-            int version=0;
-            var files=new List<Item>();
-            bool done;
-            do{
-                await Task.WhenAny(task,Task.Delay(300,token));
-                if(token.IsCancellationRequested || !menu.IsVisible)return;
-                done=task.IsCompleted;
-                if(done)await task;
-                string progress;
-                var update=scan.Snapshot(ref version,out progress);
-                if(update!=null && !files.SequenceEqual(update)){
-                    var selected=matches.Count>index?matches[index]:null;
-                    files=update;
-                    var list=builtins.Take(3).Concat(files.Take(6)).Concat(builtins.Skip(3)).Concat(files.Skip(6)).ToList();
-                    double scrollPosition=scroll.VerticalOffset;
-                    Render(list,selected,false);
-                    if(scrollPosition>0)scroll.ScrollToVerticalOffset(scrollPosition);
-                }else if(done && files.Count==0 && builtins.Count==0)Render(builtins,null,false);
-                string summary=scan.Truncated?"Top 60 matches":files.Count==0?"No local matches":files.Count+" local match"+(files.Count==1?"":"es");
-                if(!done){
-                    note.Text=(progress.Length==0?"Finishing search":"Searching "+progress)+"   ·   "+
-                        Interlocked.Read(ref scan.Checked).ToString("N0")+" items checked"+(files.Count>0?"   ·   "+summary:"");
-                }else{
-                    note.Text=summary+"   ·   "+(scan.Unavailable>0?"Some drives unavailable":String.Join(", ",roots.Select(x=>x.TrimEnd('\\')))+" searched")+
-                        (files.Count>0?"   ·   Ctrl+Enter  Show in Explorer":"");
-                }
-            }while(!done);
+            var files=await Task.Run(()=>fileIndex.Search(q,filter,token),token);
+            if(token.IsCancellationRequested || !menu.IsVisible)return;
+            var list=builtins.Take(3).Concat(files.Take(6)).Concat(builtins.Skip(3)).Concat(files.Skip(6)).ToList();
+            if(!refresh || !matches.Select(x=>x.Id).SequenceEqual(list.Select(x=>x.Id))){
+                var selected=matches.Count>index?matches[index]:null;
+                double offset=scroll.VerticalOffset;
+                Render(list,selected==null?null:list.FirstOrDefault(x=>x.Id==selected.Id),false);
+                if(offset>0)scroll.ScrollToVerticalOffset(offset);
+            }
+            note.Text=(files.Count==60?"Top 60":"Local matches: "+files.Count)+"   ·   "+fileIndex.Status+
+                (files.Count>0?"   ·   Ctrl+Enter  Show in Explorer":"");
         }catch(OperationCanceledException){}
         catch(Exception ex){if(!token.IsCancellationRequested)note.Text="File search unavailable. "+ex.Message;}
         finally{if(running==source)running=null;source.Dispose();}

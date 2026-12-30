@@ -1,122 +1,158 @@
 using System;
 using System.Collections.Generic;
-using System.Data.OleDb;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Threading.Tasks;
+using System.Security.Cryptography;
 
 partial class AeroDock {
-    // Each query has its own bounded result set. Nothing is cached on disk.
-    sealed class DriveQuery {
-        internal readonly string[] Roots;
-        readonly string phrase;
-        readonly string[] words;
-        readonly int scope;
-        readonly CancellationToken token;
-        readonly object gate=new object();
-        readonly Dictionary<string,Item> hits=new Dictionary<string,Item>(StringComparer.OrdinalIgnoreCase);
-        readonly HashSet<string> active=new HashSet<string>();
-        int version;
-        internal int Unavailable;
-        internal long Checked;
-        internal bool Truncated;
-        static readonly SemaphoreSlim readers=new SemaphoreSlim(2);
-        static readonly SemaphoreSlim indexReaders=new SemaphoreSlim(2);
-
-        internal static bool LocalType(DriveType type){
-            return type==DriveType.Fixed || type==DriveType.Removable || type==DriveType.Ram ||
-                   type==DriveType.CDRom;
+    readonly NameIndex fileIndex=new NameIndex();
+    sealed class NameIndex : IDisposable {
+        // Immutable directory blocks are replaced on changes, so searches never
+        // have to hold the writer lock while matching names.
+        struct Record {
+            internal string Name;
+            internal bool Folder;
+            internal ulong Bits;
+            internal Record(string name,bool folder){Name=name;Folder=folder;Bits=Signature(name);}
         }
-        internal static string[] LocalRoots(){
-            var roots=new List<string>();
+        sealed class Block {
+            internal string Parent;
+            internal Record[] Rows;
+        }
+        // A bit for each adjacent pair lets us skip most strings. Collisions
+        // only add candidates; every result gets a literal substring check.
+        static ulong Signature(string text){
+            ulong bits=0;int previous=0;
+            for(int i=0;i<text.Length;i++){
+                int c=text[i];
+                if(c>127)return UInt64.MaxValue;
+                if(c>=97 && c<=122)c-=32;
+                if(i!=0)bits|=1UL<<((previous*37+c*13) & 63);
+                previous=c;
+            }
+            return bits;
+        }
+        static readonly StringComparer Ignore=StringComparer.OrdinalIgnoreCase;
+        static Dictionary<string,Block> Empty(){return new Dictionary<string,Block>(Ignore);}
+        readonly object gate=new object();
+        Dictionary<string,Block> table=Empty();
+        readonly HashSet<string> pending=new HashSet<string>(Ignore);
+        readonly List<FileSystemWatcher> watchers=new List<FileSystemWatcher>();
+        readonly ManualResetEvent stop=new ManualResetEvent(false);
+        Thread worker;
+        string cache;
+        string[] volumes=new string[0];
+        volatile bool requested=true;
+        volatile bool quitting;
+        volatile int count;
+        volatile int version;
+        volatile string state="Starting index";
+        volatile string warning="";
+        bool noWatch,dirty;
+        DateTime nextSave,nextRefresh;
+        internal int Version{get{return version;}}
+        internal int Count{get{return count;}}
+        internal string Status{get{return state+"  ·  "+count.ToString("N0")+" items"+warning;}}
+        internal void Start(bool preview){
+            if(!preview)cache=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"names.idx");
+            worker=new Thread(Work){IsBackground=true,Priority=ThreadPriority.BelowNormal,Name="AeroDock name index"};
+            worker.Start();
+        }
+        internal void Rebuild(){requested=true;state="Rebuild queued";}
+        public void Dispose(){
+            quitting=true;stop.Set();
+            if(worker!=null)worker.Join(1200);
+        }
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]
+        static extern bool GetVolumeInformation(string root,IntPtr name,int length,out uint serial,out uint max,out uint flags,IntPtr system,int size);
+        internal static bool LocalType(DriveType type){
+            return type==DriveType.Fixed || type==DriveType.Removable || type==DriveType.Ram || type==DriveType.CDRom;
+        }
+        static string[] Volumes(){
+            var result=new List<string>();
             foreach(var drive in DriveInfo.GetDrives()){
                 try{
-                    if(LocalType(drive.DriveType) && drive.IsReady)roots.Add(drive.Name);
+                    if(!LocalType(drive.DriveType) || !drive.IsReady)continue;
+                    uint serial,max,flags;
+                    if(GetVolumeInformation(drive.Name,IntPtr.Zero,0,out serial,out max,out flags,IntPtr.Zero,0))
+                        result.Add(drive.Name+serial.ToString("X8"));
                 }catch(IOException){}catch(UnauthorizedAccessException){}
             }
-            return roots.ToArray();
+            return result.ToArray();
         }
-        internal DriveQuery(string query,int filter,string[] roots,CancellationToken cancel){
-            phrase=query;scope=filter;Roots=roots;token=cancel;
-            words=query.Split(new[]{' ','\t'},StringSplitOptions.RemoveEmptyEntries)
-                .OrderByDescending(w=>w.Length).ToArray();
-            foreach(string root in roots)active.Add(root);
+        void StopWatching(){
+            foreach(var w in watchers)w.Dispose();
+            watchers.Clear();
         }
-        bool Match(string name,bool folder){
-            if(folder?scope==3:scope==4)return false;
-            foreach(var word in words)if(name.IndexOf(word,StringComparison.OrdinalIgnoreCase)<0)return false;
-            return true;
-        }
-        int Rank(Item a){
-            if(String.Equals(a.Name,phrase,StringComparison.OrdinalIgnoreCase))return 0;
-            if(!a.Folder && String.Equals(Path.GetFileNameWithoutExtension(a.Name),phrase,StringComparison.OrdinalIgnoreCase))return 1;
-            return a.Name.StartsWith(phrase,StringComparison.OrdinalIgnoreCase)?2:3;
-        }
-        List<Item> Best(){
-            return hits.Values.OrderBy(Rank).ThenBy(a=>a.Name.Length).ThenBy(a=>a.Name,StringComparer.OrdinalIgnoreCase)
-                .ThenBy(a=>a.Id.Length).ThenBy(a=>a.Id,StringComparer.OrdinalIgnoreCase).Take(60).ToList();
-        }
-        void Add(string path,string name,bool folder){
+        void Changed(string path){
+            if(quitting || (cache!=null && (Ignore.Equals(path,cache) || Ignore.Equals(path,cache+".tmp"))))return;
+            int i=path.LastIndexOf('\\');
+            if(i<2)return;
             lock(gate){
-                if(hits.ContainsKey(path))return;
-                hits[path]=new Item{Id=path,Name=name,Folder=folder,Local=true};
-                version++;
-                if(hits.Count>60)Truncated=true;
-                if(hits.Count>=320){
-                    var best=Best();
-                    hits.Clear();foreach(var item in best)hits[item.Id]=item;
-                }
+                if(pending.Count>=4096){requested=true;return;}
+                pending.Add(path.Substring(0,i+1));
             }
         }
-        internal List<Item> Snapshot(ref int last,out string progress){
-            lock(gate){
-                progress=String.Join(", ",active.Select(x=>x.TrimEnd('\\')));
-                if(last==version)return null;
-                last=version;
-                return Best();
+        void Watch(){
+            StopWatching();noWatch=false;
+            lock(gate)pending.Clear();
+            foreach(var volume in volumes){
+                try{
+                    var w=new FileSystemWatcher(volume.Substring(0,3)){
+                        IncludeSubdirectories=true,InternalBufferSize=65536,
+                        NotifyFilter=NotifyFilters.FileName|NotifyFilters.DirectoryName
+                    };
+                    watchers.Add(w);
+                    w.Created+=(s,e)=>Changed(e.FullPath);
+                    w.Deleted+=(s,e)=>Changed(e.FullPath);
+                    w.Renamed+=(s,e)=>{Changed(e.OldFullPath);Changed(e.FullPath);};
+                    w.Error+=(s,e)=>{if(!quitting)requested=true;};
+                    w.EnableRaisingEvents=true;
+                }catch(Exception){noWatch=true;}
             }
         }
-
-        // Use Windows Search for early results, restricted to local drive letters.
-        // The direct scan always runs, including when the index is empty or offline.
-        void ReadIndex(){
-            var terms=phrase.Split(new[]{' ','\t','%','_','[',']','*','?'},StringSplitOptions.RemoveEmptyEntries)
-                .OrderByDescending(t=>t.Length).Take(5).ToArray();
-            if(terms.Length==0 || Roots.Length==0)return;
+        void Work(){
+            bool first=true;
+            DateTime poll=DateTime.MinValue;
             try{
-                using(var db=new OleDbConnection("Provider=Search.CollatorDSO;Extended Properties='Application=Windows';")){
-                    db.Open();
-                    foreach(bool folder in new[]{true,false}){
-                        token.ThrowIfCancellationRequested();
-                        if(folder?scope==3:scope==4)continue;
-                        string sql="SELECT TOP 100 System.ItemPathDisplay FROM SYSTEMINDEX WHERE ("+
-                            String.Join(" OR ",Roots.Select(r=>"SCOPE='file:"+r.Substring(0,2)+"/'"))+
-                            ") AND System.ItemType "+(folder?"=":"<>")+" 'Directory' AND "+
-                            String.Join(" AND ",terms.Select(w=>"System.FileName LIKE '%"+w.Replace("'","''")+"%'"))+
-                            " ORDER BY System.DateModified DESC";
-                        using(var cmd=new OleDbCommand(sql,db)){
-                            cmd.CommandTimeout=3;
-                            using(var reader=cmd.ExecuteReader()){
-                                while(reader.Read()){
-                                    token.ThrowIfCancellationRequested();
-                                    var path=reader[0] as string;
-                                    if(path==null || path.Length<4 || !Roots.Contains(path.Substring(0,3),StringComparer.OrdinalIgnoreCase))continue;
-                                    string name=Path.GetFileName(path);
-                                    if(!Match(name,folder))continue;
-                                    try{
-                                        var attr=File.GetAttributes(path);
-                                        if((attr&(FileAttributes.System|FileAttributes.ReparsePoint))==0 &&
-                                           ((attr&FileAttributes.Directory)!=0)==folder)Add(path,name,folder);
-                                    }catch(IOException){}catch(UnauthorizedAccessException){}
+                while(!quitting){
+                    try{
+                        if(DateTime.UtcNow>=poll){
+                            var ready=Volumes();poll=DateTime.UtcNow.AddSeconds(4);
+                            if(!ready.SequenceEqual(volumes)){
+                                var retained=new HashSet<string>(volumes.Intersect(ready).Select(v=>v.Substring(0,3)));
+                                volumes=ready;requested=true;
+                                lock(gate){
+                                    var remove=table.Keys.Where(k=>!retained.Contains(k.Substring(0,3))).ToArray();
+                                    foreach(string k in remove){count-=table[k].Rows.Length;table.Remove(k);}
+                                    version++;
                                 }
                             }
                         }
+                        if(requested || DateTime.UtcNow>=nextRefresh){
+                            requested=false;
+                            Watch();
+                            if(first){first=false;Load();}
+                            Build();
+                            if(quitting)break;
+                            if(requested){stop.WaitOne(400);continue;}
+                            ApplyChanges();
+                            nextRefresh=DateTime.UtcNow.AddMinutes(noWatch?10:360);
+                            Save();
+                        }else{
+                            ApplyChanges();
+                            if(dirty && DateTime.UtcNow>=nextSave)Save();
+                        }
+                    }catch(Exception ex){
+                        if(quitting)break;
+                        state="Index retry pending";System.Diagnostics.Debug.WriteLine(ex.Message);
+                        requested=true;stop.WaitOne(10000);
                     }
+                    stop.WaitOne(400);
                 }
-            }catch(OperationCanceledException){throw;}catch(Exception ex){Debug.WriteLine(ex.Message);}
+            }finally{StopWatching();}
         }
 
         [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
@@ -134,56 +170,189 @@ partial class AeroDock {
         [DllImport("kernel32.dll")]static extern bool FindClose(IntPtr handle);
         static readonly IntPtr Invalid=new IntPtr(-1);
 
-        void Walk(string root){
-            var pending=new Queue<string>();
-            pending.Enqueue(root);
-            long count=0;
+
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]
+        static extern FileAttributes GetFileAttributesW(string path);
+        const FileAttributes Skip=FileAttributes.System|FileAttributes.ReparsePoint;
+        Block Read(string parent){
+            string path=@"\\?\"+parent;
+            if(parent.Length>3 && (GetFileAttributesW(path.TrimEnd('\\'))&Skip)!=0)return null;
+            Entry entry;
+            IntPtr h=FindFirstFileExW(path+"*",1,out entry,0,IntPtr.Zero,2);
+            if(h==Invalid && Marshal.GetLastWin32Error()==87)
+                h=FindFirstFileExW(path+"*",1,out entry,0,IntPtr.Zero,0);
+            if(h==Invalid){
+                if(Marshal.GetLastWin32Error()==2)return new Block{Parent=parent,Rows=new Record[0]};
+                return null;
+            }
+            var rows=new List<Record>();
             try{
-                while(pending.Count>0){
-                    token.ThrowIfCancellationRequested();
-                    string parent=pending.Dequeue();
-                    Entry entry;
-                    string pattern=@"\\?\"+parent+"*";
-                    IntPtr handle=FindFirstFileExW(pattern,1,out entry,0,IntPtr.Zero,2);
-                    if(handle==Invalid && Marshal.GetLastWin32Error()==87)
-                        handle=FindFirstFileExW(pattern,1,out entry,0,IntPtr.Zero,0);
-                    if(handle==Invalid){
-                        if(parent==root){Interlocked.Increment(ref Unavailable);break;}
-                        continue;
-                    }
-                    try{
-                        do{
-                            token.ThrowIfCancellationRequested();
-                            string name=entry.Name;
-                            if(name=="." || name==".." || String.IsNullOrEmpty(name))continue;
-                            // Do not cross junctions or symbolic links into other volumes or shares.
-                            if((entry.Attributes&(FileAttributes.System|FileAttributes.ReparsePoint))!=0)continue;
-                            bool folder=(entry.Attributes&FileAttributes.Directory)!=0;
-                            if(folder)pending.Enqueue(parent+name+"\\");
-                            if(Match(name,folder))Add(parent+name,name,folder);
-                            if(++count==2048){Interlocked.Add(ref Checked,count);count=0;}
-                        }while(FindNextFileW(handle,out entry));
-                    }finally{FindClose(handle);}
+                do{
+                    var name=entry.Name;
+                    if(name=="." || name==".." || String.IsNullOrEmpty(name) || (entry.Attributes&Skip)!=0)continue;
+                    if(cache!=null && name.StartsWith("names.idx",StringComparison.OrdinalIgnoreCase) &&
+                        (Ignore.Equals(parent+name,cache) || Ignore.Equals(parent+name,cache+".tmp")))continue;
+                    rows.Add(new Record(name,(entry.Attributes&FileAttributes.Directory)!=0));
+                }while(!quitting && FindNextFileW(h,out entry));
+            }finally{FindClose(h);}
+            return new Block{Parent=parent,Rows=rows.ToArray()};
+        }
+        static IEnumerable<string> Children(Block block){
+            if(block!=null)foreach(var row in block.Rows)if(row.Folder)yield return block.Parent+row.Name+"\\";
+        }
+        void Merge(IEnumerable<Block> blocks){
+            lock(gate){
+                foreach(var b in blocks){
+                    Block prior;
+                    if(table.TryGetValue(b.Parent,out prior))count-=prior.Rows.Length;
+                    table[b.Parent]=b;count+=b.Rows.Length;
                 }
-            }finally{
-                Interlocked.Add(ref Checked,count);
-                lock(gate){active.Remove(root);}
+                version++;dirty=true;
             }
         }
-        async Task RunWorker(SemaphoreSlim limit,Action action){
-            await limit.WaitAsync(token).ConfigureAwait(false);
-            try{await Task.Run(action,token).ConfigureAwait(false);}
-            finally{limit.Release();}
+        Dictionary<string,Block> Scan(IEnumerable<string> roots,bool publish){
+            var result=Empty();
+            var queue=new Queue<string>(roots);
+            var batch=new List<Block>();
+            var next=DateTime.UtcNow.AddMilliseconds(500);
+            while(queue.Count>0 && !quitting){
+                var b=Read(queue.Dequeue());
+                if(b==null)continue;
+                result[b.Parent]=b;
+                foreach(var child in Children(b))queue.Enqueue(child);
+                if(publish){
+                    batch.Add(b);
+                    if(DateTime.UtcNow>=next){
+                        Merge(batch);batch.Clear();next=DateTime.UtcNow.AddMilliseconds(500);
+                    }
+                }
+            }
+            return result;
         }
-        internal async Task Run(){
-            var fast=RunWorker(indexReaders,ReadIndex);
-            var scans=ScanDrives();
-            await Task.WhenAll(fast,scans).ConfigureAwait(false);
+        void Build(){
+            state=count==0?"Indexing":"Refreshing index";
+            var fresh=Scan(volumes.Select(v=>v.Substring(0,3)),count==0);
+            if(quitting)return;
+            if(!Volumes().SequenceEqual(volumes)){requested=true;return;}
+            int total=fresh.Values.Sum(b=>b.Rows.Length);
+            lock(gate){table=fresh;count=total;version++;dirty=true;}
+            state=volumes.Length==0?"No local drives":"Indexed";
+            warning=noWatch?"  ·  Periodic refresh":"";
         }
-        internal async Task ScanDrives(){
-            // Avoid touching every disk for each keystroke.
-            await Task.Delay(400,token).ConfigureAwait(false);
-            await Task.WhenAll(Roots.Select(root=>RunWorker(readers,()=>Walk(root)))).ConfigureAwait(false);
+        void RemoveTree(string root){
+            var queue=new Queue<string>();queue.Enqueue(root);
+            while(queue.Count>0){
+                string path=queue.Dequeue();Block b;
+                if(!table.TryGetValue(path,out b))continue;
+                foreach(var child in Children(b))queue.Enqueue(child);
+                table.Remove(path);count-=b.Rows.Length;
+            }
+        }
+        void ApplyChanges(){
+            string[] changes;
+            lock(gate){
+                if(pending.Count==0)return;
+                changes=pending.OrderBy(p=>p.Length).ToArray();pending.Clear();
+            }
+            foreach(string path in changes){
+                if(quitting)return;
+                Block prior;
+                if(!table.TryGetValue(path,out prior))continue;
+                var current=Read(path);
+                if(current==null)continue;
+                var before=new HashSet<string>(Children(prior),StringComparer.Ordinal);
+                var after=new HashSet<string>(Children(current),StringComparer.Ordinal);
+                var added=Scan(after.Except(before),false);
+                added[path]=current;
+                lock(gate){
+                    foreach(string removed in before.Except(after))RemoveTree(removed);
+                    Merge(added.Values);
+                }
+            }
+        }
+        void Save(){
+            nextSave=DateTime.UtcNow.AddMinutes(5);
+            if(cache==null || quitting || requested)return;
+            try{
+                using(var memory=new MemoryStream()){
+                    using(var stream=new System.IO.Compression.DeflateStream(memory,System.IO.Compression.CompressionMode.Compress,true))
+                    using(var writer=new BinaryWriter(stream)){
+                        writer.Write("AeroDock1");writer.Write(String.Join("|",volumes));
+                        writer.Write(table.Count);
+                        foreach(var block in table.Values){
+                            if(quitting)return;
+                            writer.Write(block.Parent);writer.Write(block.Rows.Length);
+                            foreach(var row in block.Rows){writer.Write(row.Name);writer.Write(row.Folder);}
+                        }
+                    }
+                    var encrypted=ProtectedData.Protect(memory.ToArray(),null,DataProtectionScope.CurrentUser);
+                    File.WriteAllBytes(cache+".tmp",encrypted);
+                    if(File.Exists(cache))File.Replace(cache+".tmp",cache,null);
+                    else File.Move(cache+".tmp",cache);
+                    dirty=false;
+                }
+            }catch(Exception){warning="  ·  Cache unavailable";}
+        }
+        void Load(){
+            if(cache==null || !File.Exists(cache))return;
+            state="Loading index";
+            try{
+                var bytes=ProtectedData.Unprotect(File.ReadAllBytes(cache),null,DataProtectionScope.CurrentUser);
+                using(var memory=new MemoryStream(bytes))
+                using(var stream=new System.IO.Compression.DeflateStream(memory,System.IO.Compression.CompressionMode.Decompress))
+                using(var reader=new BinaryReader(stream)){
+                    if(reader.ReadString()!="AeroDock1")return;
+                    var roots=reader.ReadString().Split('|').Intersect(volumes).Select(v=>v.Substring(0,3)).ToArray();
+                    var loaded=Empty();
+                    int n=reader.ReadInt32();
+                    for(int i=0;i<n && !quitting;i++){
+                        string path=reader.ReadString();
+                        int size=reader.ReadInt32();
+                        if(size<0 || size>10000000)return;
+                        var rows=new Record[size];
+                        for(int j=0;j<size;j++)rows[j]=new Record(reader.ReadString(),reader.ReadBoolean());
+                        if(path.Length>=3 && roots.Contains(path.Substring(0,3)))
+                            loaded[path]=new Block{Parent=path,Rows=rows};
+                    }
+                    Merge(loaded.Values);
+                }
+            }catch(Exception){/* Missing or unreadable cache is rebuilt from disk. */}
+        }
+        sealed class Hit : IComparable<Hit>{
+            internal int Rank;
+            internal Item Value;
+            public int CompareTo(Hit other){
+                int c=Rank.CompareTo(other.Rank);
+                if(c==0)c=Value.Name.Length.CompareTo(other.Value.Name.Length);
+                if(c==0)c=Ignore.Compare(Value.Name,other.Value.Name);
+                return c==0?String.CompareOrdinal(Value.Id,other.Value.Id):c;
+            }
+        }
+        internal List<Item> Search(string phrase,int scope,CancellationToken token){
+            var words=phrase.Split(new[]{' ','\t'},StringSplitOptions.RemoveEmptyEntries).OrderByDescending(w=>w.Length).ToArray();
+            ulong mask=0;
+            foreach(var word in words)mask|=Signature(word);
+            Block[] blocks;
+            lock(gate)blocks=table.Values.ToArray();
+            var best=new SortedSet<Hit>();
+            Hit worst=null;
+            foreach(var b in blocks){
+                token.ThrowIfCancellationRequested();
+                foreach(var row in b.Rows){
+                    if((row.Bits&mask)!=mask || (row.Folder?scope==3:scope==4))continue;
+                    string name=row.Name;
+                    bool match=true;
+                    foreach(var word in words)if(name.IndexOf(word,StringComparison.OrdinalIgnoreCase)<0){match=false;break;}
+                    if(!match)continue;
+                    int rank=!name.StartsWith(phrase,StringComparison.OrdinalIgnoreCase)?3:
+                        name.Length==phrase.Length?0:!row.Folder && name.LastIndexOf('.')==phrase.Length?1:2;
+                    if(worst!=null && (rank>worst.Rank || (rank==worst.Rank && name.Length>worst.Value.Name.Length)))continue;
+                    best.Add(new Hit{Rank=rank,Value=new Item{Name=name,Id=b.Parent+name,Local=true,Folder=row.Folder}});
+                    if(best.Count>60)best.Remove(best.Max);
+                    if(best.Count==60)worst=best.Max;
+                }
+            }
+            return best.Select(h=>h.Value).ToList();
         }
     }
 }

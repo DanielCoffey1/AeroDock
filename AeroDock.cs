@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.8.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -283,7 +283,9 @@ partial class AeroDock : Application {
         visibilityTimer.Tick+=(s,e)=>UpdateVisibility();
         visibilityTimer.Start();
         if(released)Native.SetTrayStrip(true);
+        fileIndex.Start(test);
         timer.Tick+=(s,e)=>{
+            IndexTick();
             if(hidden && Native.IsWindowVisible(Native.Tray))Native.ShowWindow(Native.Tray,0);
             if(released)Native.SetTrayStrip(true);
             if(dock.IsVisible)RefreshDock();
@@ -292,7 +294,7 @@ partial class AeroDock : Application {
     }
     protected override void OnExit(ExitEventArgs e){
         Native.ReleaseWindowsKey();
-        visibilityTimer.Stop();timer.Stop();if(hidden)Native.RestoreTray(released);base.OnExit(e);
+        visibilityTimer.Stop();timer.Stop();if(hidden)Native.RestoreTray(released);fileIndex.Dispose();base.OnExit(e);
     }
     [STAThread] public static int Main(string[] args){
         Native.SetProcessDpiAwarenessContext(new IntPtr(-4));

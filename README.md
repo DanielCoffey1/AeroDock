@@ -18,7 +18,7 @@ AeroDock opens immediately and appears in **Start** and **Settings → Apps → 
 
 ## Remove
 
-Go to **Settings → Apps → Installed apps**, find **AeroDock**, select **… → Uninstall** and confirm. The uninstaller closes the dock, restores the taskbar, and removes its shortcuts, program files and local pins. Copy `%LOCALAPPDATA%\AeroDock\pins.txt` first if you want to save your pins.
+Go to **Settings → Apps → Installed apps**, find **AeroDock**, select **… → Uninstall** and confirm. The uninstaller closes the dock, restores the taskbar, and removes its shortcuts, program files, the local index and local pins. Copy `%LOCALAPPDATA%\AeroDock\pins.txt` first if you want to save your pins.
 
 To remove it from PowerShell instead, run
 
@@ -42,9 +42,9 @@ Press the **Windows key** and type a name. **All** includes local files and fold
 
 - **Enter** opens an app, setting, folder or common document. **Ctrl+Enter** or the button on a file or folder row shows the selected item in File Explorer.
 - Programs, scripts and unrecognized file types found as files are shown in Explorer. Installed app results still launch normally.
-- AeroDock checks ready local drive letters, including internal disks and connected USB drives. It skips mapped network drives. Connect a drive before you start a search, or change the query to refresh the drive list.
-- Windows Search supplies early matches when available. After you pause typing, AeroDock scans local file and folder names directly, even if indexing is disabled. The status line shows the drives still being searched and the number of items checked. Broad searches display the top 60 matches. Narrow the name to find more specific items.
-- A direct search can take time on large or slow drives. Change the query or close Start to cancel it. No file contents are read for search and no search history or filename database is saved. Hidden items may appear. Inaccessible locations, system-marked entries and reparse points such as junctions and some cloud placeholders are skipped.
+- AeroDock builds its own index of file and folder names on ready local drive letters, including connected USB drives. It skips network drives, unreadable locations, system-marked items and reparse points such as junctions and some cloud placeholders. Hidden files can appear.
+- The first background scan can take time. Results appear as it progresses. Searches match names in memory and show up to 60 local results. AeroDock watches for changes, checks for drive connections every few seconds and refreshes at startup and every six hours. Changes can take longer on drives without notifications, which trigger a refresh every ten minutes. Choose **Dock settings → Rebuild index** for a fresh scan. Previous matches may remain visible during a refresh.
+- The cache at `%LOCALAPPDATA%\AeroDock\names.idx` contains names, paths, file or folder flags and drive identifiers. Windows encrypts it for your account. It stays on this PC and is refreshed after a scan and periodically as names change. Preview mode keeps the index in memory only. AeroDock does not index file contents or save your searches.
 
 A gear icon and **Settings** label identify pages that open directly in the Settings app. Try **Wi-Fi**, **volume**, **screen resolution**, **add or remove programs**, or **Windows Update**.
 
@@ -75,7 +75,7 @@ While running in installed mode, AeroDock uses a Windows keyboard hook to distin
 
 ## Scope
 
-This is a standalone approximation of the DockLike and Down Aero appearance. It uses the Windows Apps folder for applications and Windows Search for local name matches. It does not provide web search, document content search, tray flyouts, jump lists or taskbar previews. The primary taskbar is hidden as a whole, including its tray. Secondary taskbars are unchanged. The dock hides when the foreground window is maximized on the primary display or covers it in fullscreen, including borderless games. It returns when you switch to a smaller window or the desktop. Tap the Windows key to open AeroDock while hidden. In installed mode, AeroDock temporarily releases the primary taskbar’s reserved bottom strip when Windows exposes a matching work area. The exit handler and recovery process restore it. If an already maximized app keeps the old gap, restore and maximize that window once. Acrylic and rounding can vary by system build and transparency settings. Window effects use Windows composition APIs including the undocumented SetWindowCompositionAttribute.
+This is a standalone approximation of the DockLike and Down Aero appearance. It uses the Windows Apps folder for applications and its own index for local name matches. It does not provide web search, document content search, tray flyouts, jump lists or taskbar previews. The primary taskbar is hidden as a whole, including its tray. Secondary taskbars are unchanged. The dock hides when the foreground window is maximized on the primary display or covers it in fullscreen, including borderless games. It returns when you switch to a smaller window or the desktop. Tap the Windows key to open AeroDock while hidden. In installed mode, AeroDock temporarily releases the primary taskbar’s reserved bottom strip when Windows exposes a matching work area. The exit handler and recovery process restore it. If an already maximized app keeps the old gap, restore and maximize that window once. Acrylic and rounding can vary by system build and transparency settings. Window effects use Windows composition APIs including the undocumented SetWindowCompositionAttribute.
 
 Tested on one Windows 11 x64 desktop. Try preview on each new machine, especially with multiple displays or different scaling. If migrating from Windhawk, disable the two styling mods separately when you are ready. The installer leaves them untouched.
 
