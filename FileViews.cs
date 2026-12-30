@@ -133,17 +133,63 @@ partial class AeroDock {
             Listing.SelectedItem=row;
             if(mode==5)grid.ScrollIntoView(row);else tiles.ScrollIntoView(row);
         }
-        static int[] SavedViews(){
-            var result=new[]{5,5};
-            try{
-                if(File.Exists(viewFile)){
-                    var lines=File.ReadAllLines(viewFile);
-                    for(int i=0;i<Math.Min(2,lines.Length);i++){
-                        int n=Array.IndexOf(layouts,lines[i]);if(n>=0)result[i]=n;
+        // The first two lines remain the legacy pane defaults. Explicit folder
+        // choices are shared by every tab and pane, keyed without storing paths.
+        static readonly int[] defaults={5,5};
+        static readonly Dictionary<string,int> folderViews=new Dictionary<string,int>();
+        static bool loaded;
+        static string FolderKey(string path){
+            string normalized=Path.GetFullPath(path).TrimEnd('\\').ToUpperInvariant();
+            using(var sha=System.Security.Cryptography.SHA256.Create())
+                return Convert.ToBase64String(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(normalized)));
+        }
+        static void ReadViews(){
+            if(loaded)return;
+            if(!((AeroDock)Application.Current).preview){
+                try{
+                    if(File.Exists(viewFile)){
+                        int index=0;
+                        foreach(var line in File.ReadLines(viewFile)){
+                            if(index<2){
+                                int value=Array.IndexOf(layouts,line);
+                                if(value>=0)defaults[index]=value;
+                            }else{
+                                int tab=line.IndexOf('\t');
+                                if(tab==44){
+                                    int value=Array.IndexOf(layouts,line.Substring(tab+1));
+                                    if(value>=0)folderViews[line.Substring(0,tab)]=value;
+                                }
+                            }
+                            index++;
+                        }
                     }
-                }
-            }catch(IOException){}catch(UnauthorizedAccessException){}
-            return result;
+                }catch(IOException){return;}catch(UnauthorizedAccessException){return;}
+            }
+            loaded=true;
+        }
+        void RestoreView(){
+            ReadViews();
+            int saved;
+            if(Searching){
+                if(Current.SearchView<0)Current.SearchView=mode;
+                SetView(Current.SearchView,false);
+            }else SetView(folderViews.TryGetValue(FolderKey(Current.Path),out saved)?saved:defaults[paneNumber],false);
+        }
+        void Remember(int layout){
+            if(Current==null)return;
+            if(Searching){Current.SearchView=layout;return;}
+            ReadViews();
+            if(!loaded){status.Text="Could not read saved folder views.";return;}
+            string key=FolderKey(Current.Path);
+            int old;
+            bool had=folderViews.TryGetValue(key,out old);
+            if(had && old==layout)return;
+            folderViews[key]=layout;
+            var app=(AeroDock)Application.Current;
+            if(app.preview)return;
+            if(!app.SaveLines(viewFile,defaults.Select(i=>layouts[i]).Concat(folderViews.Select(pair=>pair.Key+"\t"+layouts[pair.Value])))){
+                if(had)folderViews[key]=old;else folderViews.Remove(key);
+            }
         }
         void SetupViews(DockPanel top,int number){
             paneNumber=number;
@@ -238,6 +284,7 @@ partial class AeroDock {
         internal void SetView(int layout,bool save=true){
             for(int i=0;i<layouts.Length;i++)((MenuItem)viewMenu.Items[i]).IsChecked=i==layout;
             viewButton.ToolTip="View  •  "+layouts[layout]+"   Ctrl + mouse wheel";
+            if(save)Remember(layout);
             if(mode==layout)return;
             // Keep the current data and selection when swapping the presentation.
             {
@@ -261,14 +308,7 @@ partial class AeroDock {
                     foreach(var row in selected.Skip(1))Selection.Add(row);
                 }
             }
-            if(save){
-                FocusList();
-                var app=(AeroDock)Application.Current;
-                if(!app.preview){
-                    int[] settings=SavedViews();settings[paneNumber]=layout;
-                    app.SaveLines(viewFile,settings.Select(i=>layouts[i]));
-                }
-            }
+            if(save)FocusList();
         }
     }
 }

@@ -14,7 +14,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads twelve files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads thirteen files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -42,7 +42,7 @@ Preview runs above the current taskbar without installation. Click the blue Star
 
 Open **AeroFiles** from the launcher, the folder pin or **Win+E**. The existing File Explorer pin takes you to AeroFiles on upgrade. You can pin Windows File Explorer separately in Dock settings. AeroFiles shares the AeroDock process and filename index. Closing its window leaves the dock running.
 
-- Choose **View** in either pane or hold **Ctrl** and scroll over the files to change layouts. Each pane remembers its last choice on this PC. Tabs in the same pane share a layout. New installations start in **Details**.
+- Choose **View** in either pane or hold **Ctrl** and scroll over the files to change layouts. AeroFiles remembers your choice for each folder on this PC. Reopening the folder in either pane or another tab restores its layout. Uncustomized folders use the previous pane default (Details on a new install). Changing the view during a search only affects search results in that tab. Folder preferences use local path hashes in `views.txt`. Moving or renaming a folder gives it a new path, so select the layout again there.
 - **Ctrl+Shift+1** through **Ctrl+Shift+4** select Extra large, Large, Medium and Small icons respectively. **Ctrl+Shift+5** selects a compact List. **Ctrl+Shift+6** returns to Details with sortable columns. Hover over a tile to see its full path.
 - Press **F3** or choose **Split view** to browse two folders side by side. Each pane has its own tabs, history and search. Click a pane or press **F6** to switch. Drag the divider to resize. Right-click **Home** for locations in compact view. Drag files into the other pane to copy them after confirmation. **Single view** closes the right pane.
 - Visible media rows load thumbnails in the background. Select a file and press **Space** or choose **Preview**. Press **Space** or **Esc** to close. Images and media use Windows thumbnail providers, so formats such as PDF and video may only show a still or file details. Text previews show up to 32,768 characters. Offline placeholders, network paths and unsupported formats fall back to icons or details.
@@ -51,6 +51,14 @@ Open **AeroFiles** from the launcher, the folder pin or **Win+E**. The existing 
 - **Ctrl+F** searches the shared index across local drives. Right-click a result to show its containing folder. **Esc** clears the search. During indexing, results may be incomplete.
 - Use **Ctrl+C/X/V** to copy, cut and paste. Dragging files from Explorer onto the list offers to copy them to the displayed folder. **Ctrl+Shift+N** creates a folder. **F2** renames one item. **Delete** asks for confirmation. Windows may permanently delete items where recycling is unavailable. Let transfers finish before exiting or updating AeroDock.
 - The **Explorer** button opens Windows File Explorer for the current location or selection. Use it for shell extensions, very long paths or advanced operations. Windows folder associations remain unchanged. Win+E returns to Windows when AeroDock exits.
+
+### Quick Access
+
+Use **+ Add folder** in the left sidebar to enter a name and path or browse for a folder. You can also right-click a folder in the file list and choose **Pin to Quick Access**. Right-click a sidebar shortcut to edit its name or target, move it up or down, or remove it. These actions leave the underlying folders untouched. Drive entries are automatic. In split view, switch to Single view to edit the sidebar.
+
+### Extract ZIP files
+
+Select one ZIP file and click **Extract ZIP** in the toolbar or right-click menu. Confirm the destination to extract into a new folder beside the archive. If a folder with that name exists, AeroFiles adds a number. The new folder opens on completion. Keep AeroDock running during extraction. Use a dedicated archive tool for password-protected ZIPs, unsupported compression methods, long paths, or archives exceeding 100,000 entries or 32 GiB expanded.
 
 ## Drag to pin
 
@@ -107,4 +115,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the twelve build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the thirteen build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.

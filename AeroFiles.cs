@@ -125,6 +125,7 @@ partial class AeroDock {
         internal static readonly string Home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         internal sealed class Page {
             internal string Path,Term="";
+            internal int SearchView=-1;
             internal Stack<string> Back=new Stack<string>(),Forward=new Stack<string>();
         }
         internal sealed class Row {
@@ -204,6 +205,7 @@ partial class AeroDock {
                 locations.ContextMenu.Items.Clear();
                 foreach(var link in side.Children.OfType<Button>()){
                     string target=link.ToolTip as string;
+                    if(!Path.IsPathRooted(target))continue;
                     var option=new MenuItem{Header=target};
                     option.Click+=(sender,args)=>Visit(target);locations.ContextMenu.Items.Add(option);
                 }
@@ -231,6 +233,11 @@ partial class AeroDock {
             Add(tools,"Paste","Paste   Ctrl+V",Paste);Add(tools,"Rename","Rename   F2",()=>Edit(false));
             Add(tools,"Delete","Delete selected items",Delete);
             Add(tools,"Explorer","Open in Windows File Explorer",Explorer);
+            var extract=Command("Extract ZIP","Extract all to a new folder",Extract,true);
+            tools.Children.Add(extract);
+            extract.Visibility=Visibility.Collapsed;
+            SelectionChangedEventHandler changed=(s,e)=>extract.Visibility=Selection.Count==1 && Zip(One)?Visibility.Visible:Visibility.Collapsed;
+            grid.SelectionChanged+=changed;tiles.SelectionChanged+=changed;
             var header=new Style(typeof(DataGridColumnHeader));
             header.Setters.Add(new Setter(Control.BackgroundProperty,Ink("#263142")));
             header.Setters.Add(new Setter(Control.ForegroundProperty,Ink("#BDD4EB")));
@@ -263,6 +270,12 @@ partial class AeroDock {
             };
             var menu=new ContextMenu();grid.ContextMenu=menu;
             Action<string,Action> action=(label,run)=>{var m=new MenuItem{Header=label};m.Click+=(s,e)=>run();menu.Items.Add(m);};
+            var unpack=new MenuItem{Header="Extract ZIP…"};unpack.Click+=(s,e)=>Extract();menu.Items.Add(unpack);
+            var pin=new MenuItem{Header="Pin to Quick Access"};pin.Click+=(s,e)=>{if(One!=null && One.Folder)PinFolder(One.Full);};menu.Items.Add(pin);
+            menu.Opened+=(s,e)=>{
+                unpack.Visibility=Selection.Count==1 && Zip(One)?Visibility.Visible:Visibility.Collapsed;
+                pin.Visibility=Selection.Count==1 && One!=null && One.Folder?Visibility.Visible:Visibility.Collapsed;
+            };
             action("Quick preview",PreviewFile);
             action("Open",Launch);action("Open folder in new tab",()=>{if(One!=null && One.Folder)NewPage(One.Full);});
             action("Show containing folder",()=>{if(One!=null)Visit(One.Full.Substring(0,Math.Max(3,One.Full.LastIndexOf('\\'))),One.Full);});
@@ -270,7 +283,7 @@ partial class AeroDock {
             action("Rename",()=>Edit(false));action("Delete",Delete);action("Open in Windows File Explorer",Explorer);
             tiles.ContextMenu=menu;
             surface.Children.Add(grid);surface.Children.Add(tiles);body.Children.Add(surface);
-            SetView(((AeroDock)Application.Current).preview?5:SavedViews()[number],false);
+            SetView(5,false);
             address.KeyDown+=(s,e)=>{if(e.Key==Key.Enter){Visit(Environment.ExpandEnvironmentVariables(address.Text.Trim().Trim('"')));e.Handled=true;}};
             search.TextChanged+=(s,e)=>{prompt.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;
                 if(!switching && Current!=null){Current.Term=search.Text;LoadRows(null,true);}};
@@ -296,19 +309,20 @@ partial class AeroDock {
                 if(String.IsNullOrEmpty(path))return;
                 var button=Command(name,path,()=>Visit(path));
                 var line=new StackPanel{Orientation=Orientation.Horizontal,Width=125};
-                var icon=Symbol(name.Length==3?"\uEDA2":name=="Home"?"\uE80F":name=="Downloads"?"\uE896":name=="Documents"?"\uE8A5":name=="Pictures"?"\uE91B":name=="Music"?"\uE8D6":name=="Videos"?"\uE8B2":"\uE7F4",15);
-                icon.Margin=new Thickness(0,0,12,0);line.Children.Add(icon);line.Children.Add(Label(name,13));button.Content=line;button.Margin=new Thickness(0,2,0,2);
+                var icon=Symbol(name.Length==3?"\uEDA2":name=="Home"?"\uE80F":name=="Downloads"?"\uE896":name=="Documents"?"\uE8A5":name=="Pictures"?"\uE91B":name=="Music"?"\uE8D6":name=="Videos"?"\uE8B2":name=="Desktop"?"\uE7F4":"\uE8B7",15);
+                icon.Margin=new Thickness(0,0,12,0);line.Children.Add(icon);var caption=Label(name,13);caption.MaxWidth=96;line.Children.Add(caption);button.Content=line;button.Margin=new Thickness(0,2,0,2);
                 var bg=Current!=null && Current.Path==path?Ink("#31506A"):Shade(10);button.Background=bg;
                 button.MouseLeave+=(s,e)=>button.Background=bg;
                 side.Children.Add(button);
             };
-            section("QUICK ACCESS");link("Home",Home);
-            link("Desktop",Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-            link("Downloads",Path.Combine(Home,"Downloads"));
-            link("Documents",Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
-            link("Pictures",Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
-            link("Music",Environment.GetFolderPath(Environment.SpecialFolder.MyMusic));
-            link("Videos",Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
+            section("QUICK ACCESS");
+            if(favorites==null)favorites=ReadFavorites();
+            foreach(var favorite in favorites){
+                link(favorite.Name,favorite.Target);
+                FavoriteMenu((Button)side.Children[side.Children.Count-1],favorite);
+            }
+            var add=Command("+ Add folder","Add a Quick Access folder",()=>EditFavorite(null));
+            add.Margin=new Thickness(0,5,0,4);side.Children.Add(add);
             section("LOCAL DRIVES");
             foreach(var root in roots)link(root,root);
         }
@@ -393,7 +407,10 @@ partial class AeroDock {
             try{
                 var selected=refresh?new HashSet<string>(Selected()):null;
                 if(!typing && !refresh){address.Text=path;Tabs();Sidebar();}
-                if(!refresh)Listing.ItemsSource=null;
+                if(!refresh){
+                    Listing.ItemsSource=null;
+                    RestoreView();
+                }
                 status.Text=find?"Searching the AeroDock index…":"Opening "+path;
                 grid.Columns[2].Header=find?"Location":"Type";
                 Fit();
