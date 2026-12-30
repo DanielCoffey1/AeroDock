@@ -47,6 +47,7 @@ partial class AeroDock {
         volatile bool requested=true;
         volatile bool quitting;
         volatile int count;
+        Block[] snapshot;
         volatile int version;
         volatile string state="Starting index";
         volatile string warning="";
@@ -127,7 +128,7 @@ partial class AeroDock {
                                 lock(gate){
                                     var remove=table.Keys.Where(k=>!retained.Contains(k.Substring(0,3))).ToArray();
                                     foreach(string k in remove){count-=table[k].Rows.Length;table.Remove(k);}
-                                    version++;
+                                    snapshot=null;version++;
                                 }
                             }
                         }
@@ -207,7 +208,7 @@ partial class AeroDock {
                     if(table.TryGetValue(b.Parent,out prior))count-=prior.Rows.Length;
                     table[b.Parent]=b;count+=b.Rows.Length;
                 }
-                version++;dirty=true;
+                snapshot=null;version++;dirty=true;
             }
         }
         Dictionary<string,Block> Scan(IEnumerable<string> roots,bool publish){
@@ -235,7 +236,7 @@ partial class AeroDock {
             if(quitting)return;
             if(!Volumes().SequenceEqual(volumes)){requested=true;return;}
             int total=fresh.Values.Sum(b=>b.Rows.Length);
-            lock(gate){table=fresh;count=total;version++;dirty=true;}
+            lock(gate){table=fresh;count=total;snapshot=null;version++;dirty=true;}
             state=volumes.Length==0?"No local drives":"Indexed";
             warning=noWatch?"  ·  Periodic refresh":"";
         }
@@ -328,12 +329,12 @@ partial class AeroDock {
                 return c==0?String.CompareOrdinal(Value.Id,other.Value.Id):c;
             }
         }
-        internal List<Item> Search(string phrase,int scope,CancellationToken token){
+        internal List<Item> Search(string phrase,int scope,CancellationToken token,string extension=null){
             var words=phrase.Split(new[]{' ','\t'},StringSplitOptions.RemoveEmptyEntries).OrderByDescending(w=>w.Length).ToArray();
             ulong mask=0;
             foreach(var word in words)mask|=Signature(word);
             Block[] blocks;
-            lock(gate)blocks=table.Values.ToArray();
+            lock(gate)blocks=snapshot??(snapshot=table.Values.ToArray());
             var best=new SortedSet<Hit>();
             Hit worst=null;
             foreach(var b in blocks){
@@ -341,6 +342,7 @@ partial class AeroDock {
                 foreach(var row in b.Rows){
                     if((row.Bits&mask)!=mask || (row.Folder?scope==3:scope==4))continue;
                     string name=row.Name;
+                    if(extension!=null && (row.Folder || !name.EndsWith(extension,StringComparison.OrdinalIgnoreCase)))continue;
                     bool match=true;
                     foreach(var word in words)if(name.IndexOf(word,StringComparison.OrdinalIgnoreCase)<0){match=false;break;}
                     if(!match)continue;

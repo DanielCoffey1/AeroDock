@@ -302,6 +302,7 @@ partial class AeroDock {
                     tiles.ItemTemplate=new DataTemplate{VisualTree=item};
                 }
                 Listing.ItemsSource=source;
+                if(source!=null && orderBy.Length>0)ApplySort();
                 if(Current!=null)Fit();
                 if(selected.Length>0){
                     RevealRow(selected[0]);

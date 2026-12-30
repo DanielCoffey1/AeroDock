@@ -27,9 +27,31 @@ partial class AeroDock {
                 return await Task.Run(()=>LocalMedia(path)?Native.Icon(path,size,8):null,token);
             }finally{decoders.Release();}
         }
+        // Bounded in-memory cache shared by tabs. Entries are invalidated by
+        // file metadata and never written to the user's folder.
+        static readonly Dictionary<string,ImageSource> imageCache=new Dictionary<string,ImageSource>();
+        static async Task<ImageSource> RowImage(Row row,int size,bool media,CancellationToken token){
+            string key=row.Full+"\0"+row.Modified.GetValueOrDefault().Ticks+"|"+row.Bytes+"|"+size;
+            ImageSource image;
+            if(row.Modified.HasValue && imageCache.TryGetValue(key,out image))return image;
+            if(media)image=await PictureAsync(row.Full,Math.Max(48,size*2),token);
+            else{
+                await decoders.WaitAsync(token);
+                try{image=await Task.Run(()=>LocalMedia(row.Full)?Native.Icon(row.Full,Math.Max(32,size),4):null,token);}
+                finally{decoders.Release();}
+            }
+            if(image!=null && row.Modified.HasValue && !token.IsCancellationRequested){
+                if(imageCache.Count>=160)imageCache.Remove(imageCache.Keys.First());
+                imageCache[key]=image;
+            }
+            return image;
+        }
         static FrameworkElement Thumbnail(Row row,int size=40){
             var placeholder=FileGlyph(row.Folder);placeholder.Width=size==40?20:size*.82;placeholder.Height=placeholder.Width*.91;
-            if(row.Folder || !visual.Contains(Path.GetExtension(row.Name)))return placeholder;
+            if(row.Folder)return placeholder;
+            string ext=Path.GetExtension(row.Name);
+            bool media=visual.Contains(ext);
+            if(!media && !documents.Contains(ext) && !plain.Contains(ext) && !String.Equals(ext,".exe",StringComparison.OrdinalIgnoreCase))return placeholder;
             var frame=new Grid{Width=size,Height=size};frame.Children.Add(placeholder);
             CancellationTokenSource source=null;
             frame.Loaded+=async (s,e)=>{
@@ -37,7 +59,7 @@ partial class AeroDock {
                 var job=source=new CancellationTokenSource();
                 try{
                     await Task.Delay(65,job.Token);
-                    var image=await PictureAsync(row.Full,Math.Max(48,size*2),job.Token);
+                    var image=await RowImage(row,size,media,job.Token);
                     if(image!=null && !job.IsCancellationRequested){
                         frame.Children.Clear();frame.Children.Add(new Image{Source=image,Stretch=Stretch.Uniform});
                     }
