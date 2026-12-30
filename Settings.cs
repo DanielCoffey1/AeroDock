@@ -211,7 +211,7 @@ partial class AeroDock {
         folders.Click+=(s,e)=>{
             try{SetDefaults(folders.IsChecked==true);}
             catch(Exception ex){MessageBox.Show(preferences,ex.Message,"Folder defaults");}
-            folders.IsChecked=folderClasses.All(FolderDefault);
+            folders.IsChecked=folderClasses.All(FolderDefault);Advertise();
         };
         Place(body,folders,Dock.Top);
         var desktopIcons=new CheckBox{Content="Open This PC and Recycle Bin in AeroFiles",
@@ -222,6 +222,19 @@ partial class AeroDock {
             desktopIcons.IsChecked=desktopClasses.All(FolderDefault);
         };
         Place(body,desktopIcons,Dock.Top);
+        var reveals=new CheckBox{Content="Show selected files from new Explorer windows in AeroFiles",
+            Margin=new Thickness(6,0,0,14),Foreground=Brushes.White,IsChecked=revealHook!=IntPtr.Zero,IsEnabled=folders.IsEnabled,
+            ToolTip="Close the new Explorer window after confirming the same selection in AeroFiles."};
+        reveals.Click+=(s,e)=>{
+            try{
+                bool enabled=reveals.IsChecked==true;
+                EnableReveals(enabled);
+                if(enabled && revealHook==IntPtr.Zero)throw new IOException("Windows could not enable Show in folder.");
+                if(enabled)File.WriteAllText(revealOption,"1");else File.Delete(revealOption);
+            }catch(Exception ex){EnableReveals(File.Exists(revealOption));MessageBox.Show(preferences,ex.Message,"Show in folder");}
+            reveals.IsChecked=revealHook!=IntPtr.Zero;
+        };
+        Place(body,reveals,Dock.Top);
         var columns=new UniformGrid{Rows=1,Columns=2};body.Children.Add(columns);
         pinnedList=new StackPanel();catalogList=new StackPanel();
         searchBox=new TextBox{Background=Shade(18),BorderThickness=new Thickness(0),Foreground=Brushes.White,CaretBrush=Brushes.White,
@@ -248,7 +261,7 @@ partial class AeroDock {
         }
         preferences=Glass("AeroDock Settings",root);
         preferences.Width=Math.Min(850,SystemParameters.PrimaryScreenWidth-16);
-        preferences.Height=Math.Min(708,dock.Top-30);
+        preferences.Height=Math.Min(742,dock.Top-30);
         preferences.Left=(SystemParameters.PrimaryScreenWidth-preferences.Width)/2;
         preferences.Top=Math.Max(0,(dock.Top-preferences.Height)/2);
         top.MouseLeftButtonDown+=(s,e)=>{if(e.LeftButton==MouseButtonState.Pressed)preferences.DragMove();};

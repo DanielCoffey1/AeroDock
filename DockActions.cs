@@ -153,7 +153,14 @@ partial class AeroDock {
         };
         var settings=DockCommand("Dock settings","\uE713");
         settings.Click+=(s,e)=>ShowPreferences();
-        menuBox.Items.Add(action);menuBox.Items.Add(settings);
+        menuBox.Items.Add(action);
+        var location=LocationOf(app);
+        if(location!=null){
+            var show=DockCommand("Show in AeroFiles","\uE8A7");
+            show.Click+=(s,e)=>RevealItems(new[]{location});
+            menuBox.Items.Add(show);
+        }
+        menuBox.Items.Add(settings);
         menuBox.Closed+=(s,e)=>{popupOpen=false;if(signature==null)RefreshDock();};
         popupOpen=true;menuBox.IsOpen=true;
     }

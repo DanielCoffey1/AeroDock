@@ -18,16 +18,20 @@ using System.Windows.Threading;
 partial class AeroDock {
     readonly Item filesApp=new Item{Name="AeroFiles",Id="AeroDock.Files"};
     Browser browser;
-    void ShowFiles(string path=null,string select=null){
+    void ShowFiles(string path=null,string select=null,string[] targets=null,Action ready=null){
         menu.Hide();
         if(browser==null){
             browser=new Browser(fileIndex);
-            browser.Closed+=(s,e)=>{browser=null;signature=null;};
+            browser.Closed+=(s,e)=>{browser=null;Advertise();signature=null;};
             browser.Show();
         }
         if(browser.WindowState==WindowState.Minimized)browser.WindowState=WindowState.Normal;
         browser.Activate();Native.SetForegroundWindow(new WindowInteropHelper(browser).Handle);
-        if(path!=null || browser.Active.Current==null)browser.Active.Visit(path??Pane.Home,select);
+        if(targets!=null){
+            var other=browser.Active==browser.LeftPane?browser.RightPane:browser.LeftPane;
+            if(other!=null && !browser.Active.HasLocation(path) && other.HasLocation(path))browser.ActivatePane(other);
+            browser.Active.ExternalLocation(path,targets,ready);
+        }else if(path!=null || browser.Active.Current==null)browser.Active.Visit(path??Pane.Home,select);
         signature=null;
     }
     sealed class Browser : Window {
@@ -73,8 +77,8 @@ partial class AeroDock {
             p.GotKeyboardFocus+=(s,e)=>ActivatePane(p);
             return p;
         }
-        void ActivatePane(Pane pane){
-            Active=pane;
+        internal void ActivatePane(Pane pane){
+            if(Active!=pane){Active=pane;((AeroDock)Application.Current).Advertise();}
             LeftPane.Mark(RightPane!=null,Active==LeftPane);
             if(RightPane!=null)RightPane.Mark(true,Active==RightPane);
         }
@@ -283,7 +287,14 @@ partial class AeroDock {
             };
             action("Quick preview",PreviewFile);
             action("Open",Launch);action("Open folder in new tab",()=>{if(One!=null && One.Folder)NewPage(One.Full);});
-            action("Show containing folder",()=>{if(One!=null)Visit(One.Full.Substring(0,Math.Max(3,One.Full.LastIndexOf('\\'))),One.Full);});
+            action("Show containing folder",()=>{
+                var paths=Selected();
+                if(paths.Length==0)return;
+                if(paths.Any(p=>!pathsEqual.Equals(Path.GetDirectoryName(p),Path.GetDirectoryName(paths[0])))){
+                    status.Text="Choose items from one folder.";return;
+                }
+                ((AeroDock)Application.Current).RevealItems(paths);
+            });
             action("Cut",()=>Copy(true));action("Copy",()=>Copy(false));action("Paste",Paste);
             var rename=new MenuItem{Header="Rename"};rename.Click+=(s,e)=>Edit(false);menu.Items.Add(rename);
             menu.Opened+=(s,e)=>rename.Header=Selection.Count>1?"Bulk rename…":"Rename";
@@ -397,12 +408,13 @@ partial class AeroDock {
                 watcher.Error+=(s,e)=>stale=true;watcher.EnableRaisingEvents=true;
             }catch(Exception){Unwatch();}
         }
-        static List<Row> ReadFolder(string path,CancellationToken token,bool includeHidden=true){
+        static List<Row> ReadFolder(string path,CancellationToken token,bool includeHidden=true,HashSet<string> wanted=null){
             var result=new List<Row>();
             foreach(var file in new DirectoryInfo(path).EnumerateFileSystemInfos()){
                 token.ThrowIfCancellationRequested();
                 try{
-                    if((file.Attributes&FileAttributes.System)!=0 || (!includeHidden && (file.Attributes&FileAttributes.Hidden)!=0))continue;
+                    if(((file.Attributes&FileAttributes.System)!=0 || (!includeHidden && (file.Attributes&FileAttributes.Hidden)!=0))
+                        && (wanted==null || !wanted.Contains(file.FullName)))continue;
                     bool folder=file is DirectoryInfo;
                     string ext=file.Extension.TrimStart('.').ToUpperInvariant();
                     result.Add(new Row{Full=file.FullName,Name=file.Name,Folder=folder,CloudState=Availability(file.Attributes),
@@ -412,8 +424,9 @@ partial class AeroDock {
             }
             return result.OrderByDescending(r=>r.Folder).ThenBy(r=>r.Name,StringComparer.CurrentCultureIgnoreCase).ToList();
         }
-        async void LoadRows(string select=null,bool typing=false,bool refresh=false){
+        async void LoadRows(string select=null,bool typing=false,bool refresh=false,string[] targets=null,Action ready=null){
             Cancel();Unwatch();stale=false;
+            if(host.Active==this && !refresh && (!typing || search.Text.Length<=1))((AeroDock)Application.Current).Advertise();
             BinLayout();
             if(SpecialPage){
                 Listing.ItemsSource=null;inspector.Visibility=Visibility.Collapsed;
@@ -424,6 +437,7 @@ partial class AeroDock {
             bool find=Searching;revision=names.Version;
             var lookup=SearchPlan(term,path,token);
             bool includeHidden=showHidden;
+            var wanted=targets!=null && targets.Length!=0?new HashSet<string>(targets,pathsEqual):null;
             try{
                 HashSet<string> selected=null;
                 if(!typing && !refresh){address.Text=path;UpdatePathBar();Tabs();Sidebar();}
@@ -436,7 +450,7 @@ partial class AeroDock {
                 Fit();
                 if(typing)await Task.Delay(100,token);
                 if(!find && !path.StartsWith(@"\\") && path.Length>=3 && NameIndex.LocalType(new DriveInfo(path.Substring(0,3)).DriveType))Watch(path);
-                var result=await Task.Run(()=>find?lookup.Run():ReadFolder(path,token,includeHidden),token);
+                var result=await Task.Run(()=>find?lookup.Run():ReadFolder(path,token,includeHidden,wanted),token);
                 token.ThrowIfCancellationRequested();
                 if(refresh && find && orderBy=="" && Listing.Items.Cast<Row>().Select(r=>r.Full).SequenceEqual(result.Select(r=>r.Full))){
                     status.Text=lookup.Summary(result.Count);return;
@@ -451,6 +465,17 @@ partial class AeroDock {
                 if(refresh)foreach(var r in result)if(selected.Contains(r.Full))Selection.Add(r);
                 status.Text=find?lookup.Summary(result.Count):
                     (result.Count==0?"This folder is empty":result.Count.ToString("N0")+(result.Count==1?" item":" items"))+"    •    "+path;
+                if(wanted!=null){
+                    var hits=result.Where(x=>wanted.Contains(x.Full)).ToArray();
+                    if(hits.Length>0){
+                        RevealRow(hits[0]);
+                        foreach(var hit in hits.Skip(1))Selection.Add(hit);
+                        FocusList();
+                    }
+                    if(hits.Length!=wanted.Count)status.Text="Some requested items are unavailable in "+path;
+                    else if(ready!=null && Selection.Count==wanted.Count && wanted.SetEquals(Selected()))ready();
+                    return;
+                }
                 var focus=result.FirstOrDefault(r=>String.Equals(r.Full,select,StringComparison.OrdinalIgnoreCase));
                 if(focus!=null){RevealRow(focus);}
             }catch(OperationCanceledException){}

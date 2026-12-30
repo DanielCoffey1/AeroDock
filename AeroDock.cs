@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.17.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.18.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -298,6 +298,7 @@ partial class AeroDock : Application {
         visibilityTimer.Start();
         if(released)Native.SetTrayStrip(true);
         fileIndex.Start(test);
+        if(!test && File.Exists(revealOption))EnableReveals(true);
         timer.Tick+=(s,e)=>{
             IndexTick();
             if(hidden && Native.IsWindowVisible(Native.Tray))Native.ShowWindow(Native.Tray,0);
@@ -307,7 +308,7 @@ partial class AeroDock : Application {
         timer.Start();
     }
     protected override void OnExit(ExitEventArgs e){
-        TransferQueue.Stop();Native.ReleaseWindowsKey();
+        EnableReveals(false);TransferQueue.Stop();Native.ReleaseWindowsKey();
         visibilityTimer.Stop();timer.Stop();if(hidden)Native.RestoreTray(released);fileIndex.Dispose();base.OnExit(e);
     }
     [STAThread] public static int Main(string[] args){
@@ -326,6 +327,8 @@ partial class AeroDock : Application {
             }
             if(args.Length==1 && args[0]=="--this-pc")target=pcTitle;
             if(args.Length==1 && args[0]=="--recycle-bin")target=binTitle;
+            if(args.Length>=2 && (args[0]=="--select" || args[0]=="--reveal" || args[0]=="/select,"))target=SelectionMessage(args.Skip(1));
+            if(args.Length==1 && args[0].StartsWith("/select,",StringComparison.OrdinalIgnoreCase))target=SelectionMessage(new[]{args[0].Substring(8)});
             if(args.Length==2 && args[0]=="--open-folder")target=FolderPath(args[1]);
         }catch(Exception){return 2;}
         bool first;

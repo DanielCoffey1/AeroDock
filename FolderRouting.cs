@@ -99,13 +99,8 @@ partial class AeroDock {
     }
     void OpenLocation(string path){
         if(Special(path)){ShowFiles(path);return;}
-        if(browser!=null){
-            var pane=browser.Active;
-            if(pane.Current!=null && (pane.Current.Term!="" || !String.Equals(pane.Current.Path,path,StringComparison.OrdinalIgnoreCase)))
-                pane.NewPage(path);
-            else pane.Visit(path);
-            ShowFiles();
-        }else ShowFiles(path);
+        if(path.StartsWith("\n",StringComparison.Ordinal)){RevealItems(path.Substring(1).Split('\n'));return;}
+        ShowFiles(path,null,new string[0]);
     }
     static string PipeName(){
         using(var user=WindowsIdentity.GetCurrent())
@@ -126,7 +121,7 @@ partial class AeroDock {
                 pipe.Write(data,0,data.Length);pipe.WaitForPipeDrain();
                 return 0;
             }
-        }catch{if(Special(path))ShellWindow.Open(path==pcTitle?"pc":"bin");else ShellWindow.Open("folder",path);return 1;}
+        }catch{if(path.StartsWith("\n",StringComparison.Ordinal))ShellWindow.Open("folder",Path.GetDirectoryName(path.Split('\n')[1]));else if(Special(path))ShellWindow.Open(path==pcTitle?"pc":"bin");else ShellWindow.Open("folder",path);return 1;}
     }
     void ListenFolders(){
         var acl=new PipeSecurity();
@@ -147,7 +142,7 @@ partial class AeroDock {
                             n=pipe.EndRead(read);
                         }
                         if(n==0 || n%2!=0 || !pipe.IsMessageComplete)continue;
-                        string target=FolderPath(Encoding.Unicode.GetString(data,0,n));
+                        string target=ParseLocation(Encoding.Unicode.GetString(data,0,n));
                         Dispatcher.BeginInvoke(new Action(()=>OpenLocation(target)));
                     }
                 }catch(Exception){Thread.Sleep(250);}

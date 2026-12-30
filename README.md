@@ -14,7 +14,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads twenty-three files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads twenty-five files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -140,9 +140,17 @@ While running in installed mode, AeroDock uses a Windows keyboard hook to distin
 
 ## Scope
 
+### Show in folder
+
+When **Open Windows folders and drives in AeroFiles by default** is enabled, AeroFiles registers its active local folder with the Windows shell. Apps that use Windows’ standard Show in folder request can select one or more items, including files and subfolders. AeroFiles reuses matching tabs across both panes. Click **Show in AeroFiles** on a supported dock item or use **Ctrl+Enter** on a local search result to reveal it.
+
+Apps that start Explorer directly can bypass the default handler. For those apps, enable **Show selected files from new Explorer windows in AeroFiles** in Dock settings. This optional fallback checks newly shown Explorer windows for a stable selection, opens it in AeroFiles and asks that window to close after verifying the same selection. Explorer may appear briefly. Windows does not identify the originating command, so another newly opened window with a preselection can also match. Existing windows, input during handoff, virtual locations, slow loads and unsupported paths can stay in Explorer. Use the **Explorer** button to explicitly open Windows Explorer.
+
+For configurable tools, use `AeroDock.exe --select "C:\Photos\Example.jpg"` or `--reveal` with one or more absolute paths in the same directory. The Explorer-style `/select,"C:\Photos\Example.jpg"` is also accepted. These commands select items without opening them.
+
 In AeroDock Settings, **Open This PC and Recycle Bin in AeroFiles** changes the default Open actions of these Windows shell items for your account. This includes the native desktop icons. The icons remain in place. Clear the setting to restore their previous actions. You can also run `& "$env:LOCALAPPDATA\AeroDock\AeroDock.exe" --restore-desktop` in PowerShell.
 
-In AeroDock Settings, enable **Open Windows folders and drives in AeroFiles by default** to route normal shell folder opens to AeroFiles for this account. External folders open in a new tab when another location is active. Opening a folder after exiting AeroDock starts AeroDock again. Clear the box to restore previous defaults. Uninstall also restores them. If needed, run `& "$env:LOCALAPPDATA\AeroDock\AeroDock.exe" --restore-folders` in PowerShell. Explorer remains installed. Other virtual locations, file pickers, navigation inside Explorer and programs requesting Explorer directly can still use Windows. Windows hosts native device, extension and recovery features. Use File Explorer for any unsupported shell extensions or locations. File operations use your current permissions.
+In AeroDock Settings, enable **Open Windows folders and drives in AeroFiles by default** to route normal shell folder opens to AeroFiles for this account. External folders reuse a matching tab or open in a new one. Opening a folder after exiting AeroDock starts AeroDock again. Clear the box to restore previous defaults. Uninstall also restores them. If needed, run `& "$env:LOCALAPPDATA\AeroDock\AeroDock.exe" --restore-folders` in PowerShell. Explorer remains installed. Other virtual locations, file pickers, navigation inside Explorer and programs requesting Explorer directly can still use Windows. Windows hosts native device, extension and recovery features. Use File Explorer for any unsupported shell extensions or locations. File operations use your current permissions.
 
 This is a standalone approximation of the DockLike and Down Aero appearance. It uses the Windows Apps folder for applications and its own index for local name matches. It does not provide web search, tray flyouts, jump lists or taskbar previews. The primary taskbar is hidden as a whole, including its tray. Secondary taskbars are unchanged. The dock hides when the foreground window is maximized on the primary display or covers it in fullscreen, including borderless games. It returns when you switch to a smaller window or the desktop. Tap the Windows key to open AeroDock while hidden. In installed mode, AeroDock temporarily releases the primary taskbar’s reserved bottom strip when Windows exposes a matching work area. The exit handler and recovery process restore it. If an already maximized app keeps the old gap, restore and maximize that window once. Acrylic and rounding can vary by system build and transparency settings. Window effects use Windows composition APIs including the undocumented SetWindowCompositionAttribute.
 
@@ -154,4 +162,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the twenty-three build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the twenty-five build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.

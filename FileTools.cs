@@ -189,7 +189,7 @@ partial class AeroDock {
     void OpenPin(Item item){
         string path=item.Id;
         if(!NameIndex.LocalType(new DriveInfo(path.Substring(0,3)).DriveType))throw new IOException("This drive is unavailable.");
-        if(Directory.Exists(path)){ShowFiles(path);return;}
+        if(Directory.Exists(path)){OpenLocation(path);return;}
         if(!File.Exists(path))throw new IOException("Pinned item unavailable. If it moved, unpin it and drag it here again.");
         string ext=Path.GetExtension(path).ToLowerInvariant();
         if(ext!=".lnk" && ext!=".url" && ext!=".exe" && !Direct(item) &&

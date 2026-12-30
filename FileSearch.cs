@@ -18,17 +18,19 @@ partial class AeroDock {
         return file.Folder || documents.Contains(Path.GetExtension(file.Id));
     }
     static void Reveal(string path){
+        allowExplorerUntil=Stopwatch.GetTimestamp()+3*Stopwatch.Frequency;
         Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),
             "/select,\""+path+"\""){UseShellExecute=false});
     }
     void Open(Item item,bool reveal=false){
         try{
+            if(reveal && LocationOf(item)!=null){RevealItems(new[]{LocationOf(item)});return;}
             if(item.PathShortcut){OpenPin(item);menu.Hide();return;}
             if(item==filesApp){ShowFiles();return;}
             if(item.Local){
                 if(!File.Exists(item.Id) && !Directory.Exists(item.Id) && item.Id.Length<260)throw new IOException("This item has moved or is no longer available.");
-                if(reveal || !Direct(item))ShowFiles(Path.GetDirectoryName(item.Id),item.Id);
-                else if(item.Folder)ShowFiles(item.Id);
+                if(reveal || !Direct(item))RevealItems(new[]{item.Id});
+                else if(item.Folder)OpenLocation(item.Id);
                 else Process.Start(new ProcessStartInfo(item.Id){UseShellExecute=true});
             }else if(item.Keywords!=null)Process.Start(new ProcessStartInfo(item.Id){UseShellExecute=true});
             else item.ShellItem.InvokeVerb();
@@ -113,8 +115,8 @@ partial class AeroDock {
             var line=new DockPanel();
             var icon=new ContentControl{Width=26,Height=26,VerticalContentAlignment=VerticalAlignment.Center,
                 HorizontalContentAlignment=HorizontalAlignment.Center,Margin=new Thickness(12,0,12,0)};
-            if(item.Local){
-                icon.Content=FileGlyph(item.Folder);
+            if(item.Local)icon.Content=FileGlyph(item.Folder);
+            if(LocationOf(item)!=null){
                 var reveal=Command("","Show in AeroFiles",()=>Open(item,true));reveal.Content=Symbol("\uE8A7",15);
                 reveal.Width=36;reveal.Margin=new Thickness(6,0,8,0);
                 Place(line,reveal,Dock.Right);
