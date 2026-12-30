@@ -65,7 +65,7 @@ partial class AeroDock {
             var save=Command("Create","Create text document",()=>{
                 try{
                     var file=CreateTextDocument(parent,input.Text.Trim());
-                    dialog.Close();LoadRows(file);
+                    TransferQueue.RecordNew(file,false);dialog.Close();LoadRows(file);
                 }catch(Exception ex){note.Text=ex.Message;note.ToolTip=ex.Message;}
             },true);
             save.IsDefault=true;actions.Children.Add(save);
@@ -79,7 +79,7 @@ partial class AeroDock {
             string target=destination.TrimEnd('\\')+"\\";
             return paths.Any(path=>target.StartsWith(path.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase));
         }
-        async void SendAcross(bool move){
+        void SendAcross(bool move){
             var other=OtherPane;
             if(other==null || other.Current==null || other.Searching || other.busy || busy)return;
             var files=Selected();
@@ -93,16 +93,7 @@ partial class AeroDock {
             string what=files.Length==1?files[0]:files.Length+" selected items";
             if(MessageBox.Show(host,verb+" "+what+" to the other pane?\n\n"+target,"AeroFiles",
                 MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-            busy=other.busy=true;
-            try{
-                bool done=await Transfer(new WindowInteropHelper(host).Handle,move?1u:2u,files,target);
-                if(!closed && !done)status.Text="Transfer canceled.";
-            }catch(Exception ex){if(!closed)MessageBox.Show(host,ex.Message,"AeroFiles");}
-            finally{
-                busy=other.busy=false;
-                if(!other.closed && !other.Searching && other.Current.Path==target)other.LoadRows();
-                if(move && !closed)LoadRows();
-            }
+            TransferQueue.Enqueue(move?1u:2u,files,target,false);
         }
 
         void AddMoreActions(ContextMenu menu){

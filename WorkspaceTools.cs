@@ -90,7 +90,10 @@ partial class AeroDock {
                 if(working || plan==null)return;
                 working=true;actions.IsEnabled=fields.IsEnabled=false;
                 try{
-                    await Task.Run(()=>ApplyBatch(plan));working=false;dialog.Close();LoadRows(plan[0].After);
+                    await Task.Run(()=>ApplyBatch(plan));
+                    var changed=plan.Where(x=>x.Before!=x.After).ToArray();
+                    TransferQueue.RecordRename(changed.Select(x=>x.Before).ToArray(),changed.Select(x=>x.After).ToArray());
+                    working=false;dialog.Close();LoadRows(plan[0].After);
                 }catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Batch rename");}
                 finally{working=false;actions.IsEnabled=fields.IsEnabled=true;}
             };
@@ -191,8 +194,7 @@ partial class AeroDock {
                 button.Content=group;side.Children.Add(button);
             }
             var bin=Command("Recycle Bin","Open Windows Recycle Bin",()=>{
-                try{Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),
-                    "shell:RecycleBinFolder"){UseShellExecute=false});}
+                try{WindowsView("bin");}
                 catch(Exception ex){status.Text=ex.Message;}
             });
             bin.Margin=new Thickness(0,10,0,0);side.Children.Add(bin);
@@ -228,6 +230,7 @@ partial class AeroDock {
                     var picture=Thumbnail(item,158);picture.Margin=new Thickness(0,18,0,2);information.Children.Add(picture);
                     detail("NAME",item.Name);
                     detail("LOCATION",item.Full.Substring(0,Math.Max(3,item.Full.LastIndexOf('\\'))));
+                    if(!String.IsNullOrEmpty(item.CloudState))detail("AVAILABILITY",item.CloudState);
                     if(item.Bytes.HasValue)detail("SIZE",Amount(item.Bytes.Value)+"  ("+item.Bytes.Value.ToString("N0")+" bytes)");
                     if(item.Modified.HasValue)detail("MODIFIED",item.Modified.Value.ToString("g"));
                     var preview=Command("Quick preview","Quick preview",PreviewFile);preview.Margin=new Thickness(0,18,0,0);information.Children.Add(preview);

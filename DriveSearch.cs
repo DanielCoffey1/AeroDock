@@ -14,8 +14,9 @@ partial class AeroDock {
         struct Record {
             internal string Name;
             internal bool Folder;
+            internal uint Triples;
             internal ulong Bits;
-            internal Record(string name,bool folder){Name=name;Folder=folder;Bits=Signature(name);}
+            internal Record(string name,bool folder){Name=name;Folder=folder;Bits=Signature(name,out Triples);}
         }
         sealed class Block {
             internal string Parent;
@@ -23,14 +24,15 @@ partial class AeroDock {
         }
         // A bit for each adjacent pair lets us skip most strings. Collisions
         // only add candidates; every result gets a literal substring check.
-        static ulong Signature(string text){
-            ulong bits=0;int previous=0;
+        static ulong Signature(string text,out uint triples){
+            ulong bits=0;int previous=0,older=0;triples=0;
             for(int i=0;i<text.Length;i++){
                 int c=text[i];
-                if(c>127)return UInt64.MaxValue;
+                if(c>127){triples=UInt32.MaxValue;return UInt64.MaxValue;}
                 if(c>=97 && c<=122)c-=32;
                 if(i!=0)bits|=1UL<<((previous*37+c*13) & 63);
-                previous=c;
+                if(i>=2)triples|=1u<<((older*131+previous*23+c*7) & 31);
+                older=previous;previous=c;
             }
             return bits;
         }
@@ -332,15 +334,17 @@ partial class AeroDock {
         internal List<Item> Search(string phrase,int scope,CancellationToken token,string extension=null){
             var words=phrase.Split(new[]{' ','\t'},StringSplitOptions.RemoveEmptyEntries).OrderByDescending(w=>w.Length).ToArray();
             ulong mask=0;
-            foreach(var word in words)mask|=Signature(word);
+            uint required=0,part;
+            foreach(var word in words){mask|=Signature(word,out part);required|=part;}
+            if(extension!=null){mask|=Signature(extension,out part);required|=part;}
             Block[] blocks;
-            lock(gate)blocks=snapshot??(snapshot=table.Values.ToArray());
+            lock(gate)blocks=snapshot??(snapshot=table.Values.Where(block=>block.Rows.Length!=0).ToArray());
             var best=new SortedSet<Hit>();
             Hit worst=null;
             foreach(var b in blocks){
                 token.ThrowIfCancellationRequested();
                 foreach(var row in b.Rows){
-                    if((row.Bits&mask)!=mask || (row.Folder?scope==3:scope==4))continue;
+                    if((row.Bits&mask)!=mask || (row.Triples&required)!=required || (row.Folder?scope==3:scope==4))continue;
                     string name=row.Name;
                     if(extension!=null && (row.Folder || !name.EndsWith(extension,StringComparison.OrdinalIgnoreCase)))continue;
                     bool match=true;

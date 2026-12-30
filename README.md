@@ -14,7 +14,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads seventeen files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads twenty-one files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -62,6 +62,23 @@ Open **AeroFiles** from the launcher, the folder pin or **Win+E**. The existing 
 - Right-click a selection for **Copy full paths** (**Ctrl+Shift+C**), **Open with**, **Properties** (**Alt+Enter**) or **New text document**. Split view adds **Copy to other pane** and **Move to other pane**. Dropping onto a folder copies into that folder after confirmation.
 - Select multiple items in one folder and press **F2** to preview and apply numbered names in display order. File extensions are retained. A conflict stops the batch, and a failed rename triggers an attempt to restore earlier names.
 
+### Transfers and history
+
+**Transfers** shows pending copies and moves. Pause stops the next job from starting. Use the Windows progress dialog to cancel the current transfer. AeroFiles encrypts pending paths for your Windows account in `%LOCALAPPDATA%\AeroDock\transfers.dat`. When you reopen AeroFiles, inspect saved jobs and choose **Resume**. An interrupted job is flagged for review. Check both folders and remove that queue entry before retrying. A partially transferred file does not automatically resume mid-file.
+
+**Ctrl+Z** and **Ctrl+Y** request confirmation before undoing or redoing a verified copy, move, rename, or creation of a still-empty file or folder. History lasts for this session and holds up to 20 verified operations. Verification is limited to ordinary local fixed-drive items, up to 512 entries and 64 MiB per operation. A conflict, changed contents, links, alternate streams or other unsupported cases can prevent recording or replaying a change. Undoing a copy removes its verified copies. Windows may permanently remove files when recycling is unavailable. Deletions, archive operations and actions performed in the native shell have no AeroFiles undo. For recoverable deletions use **Recycle Bin → Restore**.
+
+### Windows integration
+
+- **This PC & devices** opens a separate AeroFiles window hosting the Windows shell. Connect and unlock a phone, enable file transfer on it and open it under This PC. What appears depends on the installed device driver and device permissions.
+- Configured OneDrive folders and detected local sync roots appear under **Cloud**. The details pane and wide Details view show availability when Windows reports it. Right-click a selection and use **Cloud provider actions** or **Windows actions** (**Shift+F10**) for provider commands. Sync is performed by the installed provider. Menu commands and availability flags vary.
+- **Windows actions** selects items from one directory in the native view and requests the Windows context menu. Right-click in that window if the menu does not appear. The shell runs in a separate AeroDock process on demand. Extensions that require the full Explorer process may still need **Explorer**.
+- **Permissions** shows owner, inheritance and access rules. **Windows Security** opens the Windows properties editor for permission changes and advanced security settings. Access rules are not an effective-access calculation. Windows enforces privileges.
+
+### Search document contents
+
+Press **Ctrl+Shift+F**, enable **Search document contents**, choose a scope, and apply. Enter 2–200 characters and up to 12 words. **All local drives** relies on Windows Search and installed content filters. AeroFiles considers up to 500 indexed candidates and displays up to 100 hits. **This folder and subfolders** reads local text, code and supported Office documents (DOCX, XLSX, PPTX) on demand. It skips offline and linked paths. Each scan has limits of 30,000 listings, 512 documents, 64 MiB of input and 100 matches. Text files over 2 MiB and Office files over 8 MiB are skipped. Office XML is bounded. Content queries are cancellable and do not add document text to the AeroDock index. Use **F5** to refresh.
+
 ### Quick Access
 
 Use **+ Add folder** in the left sidebar to enter a name and path or browse for a folder. You can also right-click a folder in the file list and choose **Pin to Quick Access**. Right-click a sidebar shortcut to edit its name or target, move it up or down, or remove it. These actions leave the underlying folders untouched. Drive entries are automatic. In split view, switch to Single view to edit the sidebar.
@@ -72,7 +89,9 @@ Select files and folders together with **Ctrl+click** or **Shift+click**, or use
 
 AeroFiles includes nested files and empty folders. Originals stay in place. Existing archives are never overwritten. Choose a destination outside the selected folders. If selected items from different locations have the same name, the ZIP adds a number to distinguish them. Symbolic links, junctions and cloud placeholders are not followed. An unavailable item stops the operation so the ZIP is not silently incomplete.
 
-### Extract ZIP files
+### Browse and extract archives
+
+Open an archive in AeroFiles or choose **Browse archive** to navigate folders without launching their contents. Extract selected members or the full archive into a new sibling folder. ZIP uses .NET. 7z, TAR, compressed TAR and RAR depend on available Windows archive codecs. RAR support is unverified. Password-protected archives, links and some special entries are unsupported.
 
 Select one ZIP file and click **Extract ZIP** in the toolbar or right-click menu. Confirm the destination to extract into a new folder beside the archive. If a folder with that name exists, AeroFiles adds a number. The new folder opens on completion. Keep AeroDock running during extraction. Use a dedicated archive tool for password-protected ZIPs, unsupported compression methods, long paths, or archives exceeding 100,000 entries or 32 GiB expanded.
 
@@ -121,9 +140,9 @@ While running in installed mode, AeroDock uses a Windows keyboard hook to distin
 
 ## Scope
 
-AeroFiles leaves Explorer and Windows folder associations intact. Use Windows Explorer for virtual locations such as connected phones, provider-specific sync actions, advanced shell extensions, recycle-bin management and unsupported paths. AeroFiles has no general undo history or document-content index. File operations use your current permissions.
+AeroFiles leaves Explorer and Windows folder associations intact. Windows hosts native device, extension and recovery features. Use File Explorer for any unsupported shell extensions or locations. File operations use your current permissions.
 
-This is a standalone approximation of the DockLike and Down Aero appearance. It uses the Windows Apps folder for applications and its own index for local name matches. It does not provide web search, document content search, tray flyouts, jump lists or taskbar previews. The primary taskbar is hidden as a whole, including its tray. Secondary taskbars are unchanged. The dock hides when the foreground window is maximized on the primary display or covers it in fullscreen, including borderless games. It returns when you switch to a smaller window or the desktop. Tap the Windows key to open AeroDock while hidden. In installed mode, AeroDock temporarily releases the primary taskbar’s reserved bottom strip when Windows exposes a matching work area. The exit handler and recovery process restore it. If an already maximized app keeps the old gap, restore and maximize that window once. Acrylic and rounding can vary by system build and transparency settings. Window effects use Windows composition APIs including the undocumented SetWindowCompositionAttribute.
+This is a standalone approximation of the DockLike and Down Aero appearance. It uses the Windows Apps folder for applications and its own index for local name matches. It does not provide web search, tray flyouts, jump lists or taskbar previews. The primary taskbar is hidden as a whole, including its tray. Secondary taskbars are unchanged. The dock hides when the foreground window is maximized on the primary display or covers it in fullscreen, including borderless games. It returns when you switch to a smaller window or the desktop. Tap the Windows key to open AeroDock while hidden. In installed mode, AeroDock temporarily releases the primary taskbar’s reserved bottom strip when Windows exposes a matching work area. The exit handler and recovery process restore it. If an already maximized app keeps the old gap, restore and maximize that window once. Acrylic and rounding can vary by system build and transparency settings. Window effects use Windows composition APIs including the undocumented SetWindowCompositionAttribute.
 
 Tested on one Windows 11 x64 desktop. Try preview on each new machine, especially with multiple displays or different scaling. If migrating from Windhawk, disable the two styling mods separately when you are ready. The installer leaves them untouched.
 
@@ -133,4 +152,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the seventeen build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the twenty-one build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.

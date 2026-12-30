@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.14.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.15.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -307,11 +307,12 @@ partial class AeroDock : Application {
         timer.Start();
     }
     protected override void OnExit(ExitEventArgs e){
-        Native.ReleaseWindowsKey();
+        TransferQueue.Stop();Native.ReleaseWindowsKey();
         visibilityTimer.Stop();timer.Stop();if(hidden)Native.RestoreTray(released);fileIndex.Dispose();base.OnExit(e);
     }
     [STAThread] public static int Main(string[] args){
         Native.SetProcessDpiAwarenessContext(new IntPtr(-4));
+        if(args.Length>=2 && args[0]=="--shell-view")return ShellWindow.Run(args);
         if(args.Length>=2 && args[0]=="--watch"){Native.Recover(Int32.Parse(args[1]),args.Length==3 && args[2]=="strip");return 0;}
         bool first;
         using(var guard=new Mutex(true,@"Local\AeroDock.Main",out first)){
