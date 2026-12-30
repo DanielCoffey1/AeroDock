@@ -214,6 +214,14 @@ partial class AeroDock {
             folders.IsChecked=folderClasses.All(FolderDefault);
         };
         Place(body,folders,Dock.Top);
+        var desktopIcons=new CheckBox{Content="Open This PC and Recycle Bin in AeroFiles",
+            Margin=new Thickness(6,0,0,14),Foreground=Brushes.White,IsChecked=desktopClasses.All(FolderDefault),IsEnabled=folders.IsEnabled};
+        desktopIcons.Click+=(s,e)=>{
+            try{SetDefaults(desktopIcons.IsChecked==true,true);}
+            catch(Exception ex){MessageBox.Show(preferences,ex.Message,"Desktop icons");}
+            desktopIcons.IsChecked=desktopClasses.All(FolderDefault);
+        };
+        Place(body,desktopIcons,Dock.Top);
         var columns=new UniformGrid{Rows=1,Columns=2};body.Children.Add(columns);
         pinnedList=new StackPanel();catalogList=new StackPanel();
         searchBox=new TextBox{Background=Shade(18),BorderThickness=new Thickness(0),Foreground=Brushes.White,CaretBrush=Brushes.White,
@@ -240,7 +248,7 @@ partial class AeroDock {
         }
         preferences=Glass("AeroDock Settings",root);
         preferences.Width=Math.Min(850,SystemParameters.PrimaryScreenWidth-16);
-        preferences.Height=Math.Min(674,dock.Top-30);
+        preferences.Height=Math.Min(708,dock.Top-30);
         preferences.Left=(SystemParameters.PrimaryScreenWidth-preferences.Width)/2;
         preferences.Top=Math.Max(0,(dock.Top-preferences.Height)/2);
         top.MouseLeftButtonDown+=(s,e)=>{if(e.LeftButton==MouseButtonState.Pressed)preferences.DragMove();};

@@ -30,13 +30,60 @@ partial class AeroDock {
             public long? Bytes{get;set;}
             internal string Id;
         }
+        internal bool SpecialPage {get{return InPc || InBin;}}
+        bool InPc {get{return Current!=null && Current.Path==pcTitle;}}
+        ScrollViewer pcView;
+        void OpenPc(){
+            var page=pages.FirstOrDefault(p=>p.Path==pcTitle);
+            if(page==null)NewPage(pcTitle);else Switch(page);
+            pcView.Focus();
+        }
+        void RenderPc(){
+            if(!InPc)return;
+            if(pcView==null){
+                pcView=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+                ((Grid)surface.Parent).Children.Add(pcView);
+            }
+            var body=new StackPanel();pcView.Content=body;
+            var head=new DockPanel{Margin=new Thickness(0,0,0,16)};
+            Place(head,Command("Devices","Browse phones and devices in Windows",()=>WindowsView("pc")),Dock.Right);
+            Place(head,Command("Refresh","Refresh drives   F5",RefreshDrives),Dock.Right);
+            head.Children.Add(Heading(pcTitle,20));body.Children.Add(head);
+            body.Children.Add(Heading("Folders",15));
+            var links=new WrapPanel{Margin=new Thickness(0,10,0,18)};body.Children.Add(links);
+            Action<string,string> link=(title,path)=>{
+                if(!String.IsNullOrEmpty(path))Add(links,title,path,()=>Visit(path));
+            };
+            link("Desktop",Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+            link("Documents",Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            link("Downloads",System.IO.Path.Combine(Home,"Downloads"));
+            link("Pictures",Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
+            link("Music",Environment.GetFolderPath(Environment.SpecialFolder.MyMusic));
+            link("Videos",Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
+            body.Children.Add(Heading("Devices and drives",15));
+            var drives=new WrapPanel{Margin=new Thickness(0,10,0,12)};body.Children.Add(drives);
+            foreach(var entry in storage){
+                string root=entry.Key;var data=entry.Value;
+                var b=Command("",root,()=>Visit(root));b.Height=90;b.Margin=new Thickness(0,0,10,10);
+                var group=new StackPanel{Width=235};
+                group.Children.Add(Label((String.IsNullOrEmpty(data.Item1)?"Local disk":data.Item1)+" ("+root.Substring(0,2)+")",15));
+                if(data.Item3>0){
+                    double used=Math.Max(0,Math.Min(1,1-data.Item2/(double)data.Item3));
+                    var track=new Grid{Height=6,Background=Shade(32),Margin=new Thickness(0,10,0,7)};
+                    track.Children.Add(new Border{HorizontalAlignment=HorizontalAlignment.Left,Width=used*235,Background=Ink(used>.9?"#FF9984":"#86D5FF")});
+                    group.Children.Add(track);group.Children.Add(Label(Amount(data.Item2)+" free of "+Amount(data.Item3),12));
+                }
+                b.Content=group;drives.Children.Add(b);
+            }
+        }
         void OpenBin(){
             var page=pages.FirstOrDefault(p=>p.Path==BinPath);
             if(page==null)NewPage(BinPath);else Switch(page);
             binList.Focus();
         }
         void BinLayout(){
-            foreach(var element in ordinary)element.Visibility=InBin?Visibility.Collapsed:Visibility.Visible;
+            foreach(var element in ordinary)element.Visibility=SpecialPage?Visibility.Collapsed:Visibility.Visible;
+            if(pcView!=null)pcView.Visibility=InPc?Visibility.Visible:Visibility.Collapsed;
             if(binPanel!=null)binPanel.Visibility=InBin?Visibility.Visible:Visibility.Collapsed;
             if(!InBin){binVersion++;return;}
             if(binPanel!=null)return;

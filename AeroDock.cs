@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.16.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.17.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -317,8 +317,15 @@ partial class AeroDock : Application {
         string target=null;
         try{
             if(args.Length==1 && (args[0]=="--default-folders" || args[0]=="--restore-folders")){
-                SetDefaults(args[0]=="--default-folders");return 0;
+                SetDefaults(args[0]=="--default-folders");
+                if(args[0]=="--restore-folders")SetDefaults(false,true);
+                return 0;
             }
+            if(args.Length==1 && (args[0]=="--default-desktop" || args[0]=="--restore-desktop")){
+                SetDefaults(args[0]=="--default-desktop",true);return 0;
+            }
+            if(args.Length==1 && args[0]=="--this-pc")target=pcTitle;
+            if(args.Length==1 && args[0]=="--recycle-bin")target=binTitle;
             if(args.Length==2 && args[0]=="--open-folder")target=FolderPath(args[1]);
         }catch(Exception){return 2;}
         bool first;

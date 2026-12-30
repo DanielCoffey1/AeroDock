@@ -13,29 +13,38 @@ using Microsoft.Win32;
 partial class AeroDock {
     static readonly string executable=typeof(AeroDock).Assembly.Location;
     static readonly string[] folderClasses={"Directory","Drive"};
+    const string pcClass=@"CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
+    const string binClass=@"CLSID\{645FF040-5081-101B-9F08-00AA002F954E}";
+    static readonly string[] desktopClasses={pcClass,binClass};
+    const string pcTitle="This PC",binTitle="Recycle Bin";
+    static bool Special(string path){return path==pcTitle || path==binTitle;}
+    static string OpenCommand(string kind){
+        if(kind==pcClass || kind==binClass)return "\""+executable+"\" "+(kind==pcClass?"--this-pc":"--recycle-bin");
+        return FolderCommand;
+    }
     const string classes=@"Software\Classes\";
     static string FolderCommand {get{return "\""+executable+"\" --open-folder \"%1\\.\"";}}
     [DllImport("shell32.dll")] static extern void SHChangeNotify(int id,uint flags,IntPtr a,IntPtr b);
     static string ReadDefault(RegistryKey key){
         return key==null?null:key.GetValue("",null,RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
     }
-    static bool OwnVerb(RegistryKey shell,string verb){
+    static bool OwnVerb(string kind,RegistryKey shell,string verb){
         if(shell==null || (verb!="open" && verb!="AeroDock.Open"))return false;
         using(var v=shell.OpenSubKey(verb))
         using(var c=shell.OpenSubKey(verb+@"\command"))
             return v!=null && String.Equals(v.GetValue("AeroDockOwner") as string,executable,StringComparison.OrdinalIgnoreCase)
-                && String.Equals(ReadDefault(c),FolderCommand,StringComparison.OrdinalIgnoreCase);
+                && String.Equals(ReadDefault(c),OpenCommand(kind),StringComparison.OrdinalIgnoreCase);
     }
     static bool FolderDefault(string kind){
         using(var shell=Registry.CurrentUser.OpenSubKey(classes+kind+@"\shell"))
-            return OwnVerb(shell,ReadDefault(shell));
+            return OwnVerb(kind,shell,ReadDefault(shell));
     }
     static void RestoreDefault(string kind){
         string key=classes+kind+@"\shell";
         using(var shell=Registry.CurrentUser.OpenSubKey(key,true)){
             if(shell==null)return;
             foreach(string name in new[]{"open","AeroDock.Open"}){
-                if(!OwnVerb(shell,name))continue;
+                if(!OwnVerb(kind,shell,name))continue;
                 using(var v=shell.OpenSubKey(name,true)){
                     if(ReadDefault(shell)==name){
                         var old=v.GetValue("Previous",null,RegistryValueOptions.DoNotExpandEnvironmentNames);
@@ -52,10 +61,10 @@ partial class AeroDock {
             }
         }
     }
-    static void SetDefaults(bool enable){
+    static void SetDefaults(bool enable,bool desktop=false){
         var added=new System.Collections.Generic.List<string>();
         try{
-            foreach(string kind in folderClasses){
+            foreach(string kind in (desktop?desktopClasses:folderClasses)){
                 if(!enable){RestoreDefault(kind);continue;}
                 if(FolderDefault(kind))continue;
                 RestoreDefault(kind);
@@ -63,7 +72,7 @@ partial class AeroDock {
                 using(var shell=Registry.CurrentUser.CreateSubKey(classes+path)){
                     string name="open";
                     using(var existing=Registry.ClassesRoot.OpenSubKey(path+@"\open"))
-                        if(existing!=null)name="AeroDock.Open";
+                        if(desktop || existing!=null)name="AeroDock.Open";
                     using(var conflict=shell.OpenSubKey(name))
                         if(conflict!=null)throw new IOException("Folder command already in use.");
                     var old=shell.GetValue("",null,RegistryValueOptions.DoNotExpandEnvironmentNames);
@@ -72,7 +81,7 @@ partial class AeroDock {
                         if(old!=null)verb.SetValue("Previous",old,shell.GetValueKind(""));
                         verb.SetValue("AeroDockOwner",executable);
                         verb.SetValue("","Open in AeroFiles");
-                        using(var command=verb.CreateSubKey("command"))command.SetValue("",FolderCommand);
+                        using(var command=verb.CreateSubKey("command"))command.SetValue("",OpenCommand(kind));
                     }
                     added.Add(kind);
                     shell.SetValue("",name);
@@ -82,12 +91,14 @@ partial class AeroDock {
         finally{SHChangeNotify(0x08000000,0,IntPtr.Zero,IntPtr.Zero);}
     }
     static string FolderPath(string path){
+        if(Special(path))return path;
         if(String.IsNullOrEmpty(path) || path.IndexOf('"')>=0 || path.StartsWith(@"\\?\") || path.StartsWith(@"\\.\") ||
             !(path.StartsWith(@"\\") || (path.Length>=3 && path[1]==':' && path[2]=='\\')))throw new IOException("Invalid folder.");
         path=Path.GetFullPath(path);
         return path.Length>3?path.TrimEnd('\\'):path;
     }
     void OpenLocation(string path){
+        if(Special(path)){ShowFiles(path);return;}
         if(browser!=null){
             var pane=browser.Active;
             if(pane.Current!=null && (pane.Current.Term!="" || !String.Equals(pane.Current.Path,path,StringComparison.OrdinalIgnoreCase)))
@@ -115,7 +126,7 @@ partial class AeroDock {
                 pipe.Write(data,0,data.Length);pipe.WaitForPipeDrain();
                 return 0;
             }
-        }catch{ShellWindow.Open("folder",path);return 1;}
+        }catch{if(Special(path))ShellWindow.Open(path==pcTitle?"pc":"bin");else ShellWindow.Open("folder",path);return 1;}
     }
     void ListenFolders(){
         var acl=new PipeSecurity();

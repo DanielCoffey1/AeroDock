@@ -23,17 +23,31 @@ partial class AeroDock {
                 if(Folder)Directory.Move(a,b);else File.Move(a,b);
             }
         }
-        static List<RenameStep> PlanBatch(Row[] selected,string title,int start){
-            if(String.IsNullOrWhiteSpace(title) || title.Trim()!=title || title.IndexOfAny(Path.GetInvalidFileNameChars())>=0)
-                throw new IOException("Enter a valid base name.");
+        static List<RenameStep> PlanBatch(Row[] selected,string title,int start,int mode,string replacement){
+            if(String.IsNullOrEmpty(title) || (mode==0 && String.IsNullOrWhiteSpace(title)))
+                throw new IOException(mode==1?"Enter text to find.":"Enter a name or text.");
             if(start<0 || start>99999999)throw new IOException("Choose a starting number from 0 to 99999999.");
             var jobs=new List<RenameStep>();int number=start;
+            var targets=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             int width=Math.Max(2,(start+selected.Length-1).ToString().Length);
             foreach(var item in selected){
-                var suffix=item.Folder?"":Path.GetExtension(item.Name);
-                var leaf=title+" "+number.ToString("D"+width)+suffix;
-                var dest=Path.Combine(Path.GetDirectoryName(item.Full),leaf);
+                string original=Path.GetFileName(item.Full);
+                string suffix=item.Folder || original.LastIndexOf('.')<=0?"":Path.GetExtension(original);
+                string stem=original.Substring(0,original.Length-suffix.Length);
+                if(mode==0)stem=title+" "+number.ToString("D"+width);
+                else if(mode==1)stem=stem.Replace(title,replacement);
+                else if(mode==2)stem=title+stem;
+                else stem+=title;
+                string leaf=stem+suffix;
+                if(String.IsNullOrWhiteSpace(stem) || leaf.Length>255 || leaf.Trim()!=leaf || leaf.EndsWith(".") ||
+                    leaf.IndexOfAny(Path.GetInvalidFileNameChars())>=0 ||
+                    System.Text.RegularExpressions.Regex.IsMatch(leaf,@"^(con|prn|aux|nul|com[1-9]|lpt[1-9]) *(\.|$)",System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                    throw new IOException("Invalid name for "+original);
+                string dest=Path.Combine(Path.GetDirectoryName(item.Full),leaf);
                 if(dest.Length>=260)throw new IOException("A destination path is too long.");
+                if(!targets.Add(dest))throw new IOException("Duplicate name: "+leaf);
+                if(dest!=item.Full && String.Equals(dest,item.Full,StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Case-only changes aren't supported in bulk rename.");
                 jobs.Add(new RenameStep{Before=item.Full,After=dest,Folder=item.Folder});
                 number++;
             }
@@ -56,17 +70,25 @@ partial class AeroDock {
             }
         }
         void BatchRename(){
+            if(busy || SpecialPage)return;
+            if(Selection.Count<2){status.Text="Select at least two files or folders to bulk rename.";return;}
             if(Searching){MessageBox.Show(host,"Open the containing folder before renaming multiple items.","AeroFiles");return;}
             var chosen=new HashSet<Row>(Selection.Cast<Row>());
             var selected=Listing.Items.Cast<Row>().Where(chosen.Contains).ToArray();
-            var dialog=new Window{Title="Rename "+selected.Length+" items",Owner=host,Width=580,Height=480,
+            var dialog=new Window{Title="Bulk rename",Owner=host,Width=650,Height=520,MinWidth=530,MinHeight=360,
                 WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#192331")};
             var body=new DockPanel{Margin=new Thickness(20)};dialog.Content=body;
-            Place(body,Heading("Number files and folders in display order",16),Dock.Top);
+            Place(body,Heading("Bulk rename  •  "+selected.Length+" items",18),Dock.Top);
+            var modes=Bar();modes.Margin=new Thickness(0,12,0,0);Place(body,modes,Dock.Top);
+            int mode=0;
+            var replacement=Field("Replace with");replacement.Width=165;
+            var replaceLabel=Label("Replace with");replaceLabel.Margin=new Thickness(10,0,8,0);
+            var prompt=Label("Base name");prompt.Margin=new Thickness(0,0,8,0);
             var fields=new DockPanel{Margin=new Thickness(0,14,0,12)};
             var input=Field("Base name");var start=Field("Start at");start.Width=74;start.Text="1";
             Place(fields,start,Dock.Right);var caption=Label("Start at");caption.Margin=new Thickness(12,0,8,0);Place(fields,caption,Dock.Right);
-            fields.Children.Add(input);Place(body,fields,Dock.Top);
+            Place(fields,replacement,Dock.Right);Place(fields,replaceLabel,Dock.Right);
+            Place(fields,prompt,Dock.Left);fields.Children.Add(input);Place(body,fields,Dock.Top);
             var info=Label("Extensions stay unchanged. Existing items are never overwritten.",13);
             info.Margin=new Thickness(0,0,0,12);Place(body,info,Dock.Top);
             var actions=Bar();actions.HorizontalAlignment=HorizontalAlignment.Right;actions.Margin=new Thickness(0,14,0,0);
@@ -78,29 +100,50 @@ partial class AeroDock {
             List<RenameStep> plan=null;
             Action update=()=>{
                 try{
-                    int n;if(!Int32.TryParse(start.Text,out n))throw new IOException("Enter a starting number.");
-                    plan=PlanBatch(selected,input.Text,n);
+                    int n=1;if(mode==0 && !Int32.TryParse(start.Text,out n))throw new IOException("Enter a starting number.");
+                    plan=PlanBatch(selected,input.Text,n,mode,replacement.Text);
                     list.ItemsSource=plan.Select(x=>Path.GetFileName(x.Before)+"     →     "+Path.GetFileName(x.After)).ToArray();
-                    info.Text="Extensions stay unchanged. Existing items are never overwritten.";
-                    confirm.IsEnabled=true;
+                    int count=plan.Count(x=>x.Before!=x.After);
+                    confirm.Content="Rename "+count+" item"+(count==1?"":"s");
+                    info.Text=(mode==1?"Case-sensitive. ":"")+"Extensions stay unchanged. "+(count==0?"No changes.":"Existing items are never overwritten.");
+                    confirm.IsEnabled=count>0;
                 }catch(Exception ex){info.Text=ex.Message;list.ItemsSource=null;confirm.IsEnabled=false;}
             };
             bool working=false;
             confirm.Click+=async (s,e)=>{
                 if(working || plan==null)return;
-                working=true;actions.IsEnabled=fields.IsEnabled=false;
+                working=true;modes.IsEnabled=actions.IsEnabled=fields.IsEnabled=false;
                 try{
                     await Task.Run(()=>ApplyBatch(plan));
                     var changed=plan.Where(x=>x.Before!=x.After).ToArray();
                     TransferQueue.RecordRename(changed.Select(x=>x.Before).ToArray(),changed.Select(x=>x.After).ToArray());
                     working=false;dialog.Close();LoadRows(plan[0].After);
                 }catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Batch rename");}
-                finally{working=false;actions.IsEnabled=fields.IsEnabled=true;}
+                finally{working=false;modes.IsEnabled=actions.IsEnabled=fields.IsEnabled=true;}
             };
             dialog.Closing+=(s,e)=>e.Cancel=working;
             dialog.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape)dialog.Close();};
-            input.TextChanged+=(s,e)=>update();start.TextChanged+=(s,e)=>update();
-            input.Text="Item";input.SelectAll();input.Focus();
+            var debounce=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(130)};
+            debounce.Tick+=(s,e)=>{debounce.Stop();update();};
+            dialog.Closed+=(s,e)=>debounce.Stop();
+            TextChangedEventHandler edited=(s,e)=>{
+                plan=null;confirm.IsEnabled=false;debounce.Stop();debounce.Start();
+            };
+            input.TextChanged+=edited;start.TextChanged+=edited;replacement.TextChanged+=edited;
+            Action<int> choose=i=>{
+                mode=i;
+                for(int j=0;j<modes.Children.Count;j++)modes.Children[j].Opacity=i==j?1:.65;
+                start.Visibility=caption.Visibility=i==0?Visibility.Visible:Visibility.Collapsed;
+                replacement.Visibility=replaceLabel.Visibility=i==1?Visibility.Visible:Visibility.Collapsed;
+                prompt.Text=new[]{"Base name","Find","Prefix","Suffix"}[i];
+                input.ToolTip=prompt.Text;System.Windows.Automation.AutomationProperties.SetName(input,prompt.Text);
+                input.Text=i==0?"Item":"";input.SelectAll();input.Focus();debounce.Stop();update();
+            };
+            Add(modes,"Number","Number in display order",()=>choose(0));
+            Add(modes,"Find and replace","Replace matching text",()=>choose(1));
+            Add(modes,"Prefix","Add text before names",()=>choose(2));
+            Add(modes,"Suffix","Add text before extensions",()=>choose(3));
+            choose(0);
             busy=true;try{dialog.ShowDialog();}finally{busy=false;}
         }
         string DropFolder(DragEventArgs e){
@@ -169,7 +212,7 @@ partial class AeroDock {
                 });
                 if(closed || driveRequest!=request)return;
                 storage.Clear();foreach(var pair in info)storage[pair.Key]=pair.Value;
-                Sidebar();
+                Sidebar();RenderPc();
             }catch(IOException){}catch(UnauthorizedAccessException){}
         }
         static string Amount(long n){
