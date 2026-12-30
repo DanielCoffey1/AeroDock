@@ -12,10 +12,6 @@ using System.Windows.Media;
 using System.Windows.Input;
 
 partial class AeroDock {
-    sealed class Results {
-        public bool Indexed;
-        public List<Item> Items=new List<Item>();
-    }
     static readonly HashSet<string> documents=new HashSet<string>(
         ".txt .pdf .doc .docx .xlsx .xls .ppt .pptx .odt .ods .odp .rtf .csv .md .png .jpg .jpeg .gif .bmp .webp .tif .tiff .heic .mp3 .wav .flac .m4a .mp4 .mkv .mov .webm .avi .zip".Split(' '),
         StringComparer.OrdinalIgnoreCase);
@@ -29,7 +25,7 @@ partial class AeroDock {
     void Open(Item item,bool reveal=false){
         try{
             if(item.Local){
-                if(!File.Exists(item.Id) && !Directory.Exists(item.Id))throw new IOException("This item has moved or is no longer available.");
+                if(!File.Exists(item.Id) && !Directory.Exists(item.Id) && item.Id.Length<260)throw new IOException("This item has moved or is no longer available.");
                 if(reveal || !Direct(item))Reveal(item.Id);
                 else Process.Start(new ProcessStartInfo(item.Id){UseShellExecute=true});
             }else if(item.Keywords!=null)Process.Start(new ProcessStartInfo(item.Id){UseShellExecute=true});
@@ -37,100 +33,11 @@ partial class AeroDock {
             menu.Hide();
         }catch(Exception ex){MessageBox.Show(ex.Message,"AeroDock Search");}
     }
-    static List<string> PersonalFolders(){
-        var paths=new List<string>();
-        foreach(var k in new[]{Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.MyDocuments,
-            Environment.SpecialFolder.MyPictures,Environment.SpecialFolder.MyMusic,Environment.SpecialFolder.MyVideos})
-            paths.Add(Environment.GetFolderPath(k));
-        string downloads=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
-        try{
-            var custom=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
-                "{374DE290-123F-4565-9164-39C4925E467B}",null) as string;
-            if(!String.IsNullOrEmpty(custom))downloads=Environment.ExpandEnvironmentVariables(custom);
-        }catch{}
-        paths.Add(downloads);return paths;
-    }
-    static Results FindLocal(string q,int scope,CancellationToken token){
-        var result=new Results();
-        var localDrives=new HashSet<string>(DriveInfo.GetDrives().Where(d=>d.DriveType==DriveType.Fixed)
-            .Select(d=>d.Name),StringComparer.OrdinalIgnoreCase);
-        var hits=new Dictionary<string,Item>(StringComparer.OrdinalIgnoreCase);
-        var words=q.Split(new[]{' ','\t'},StringSplitOptions.RemoveEmptyEntries);
-        bool folders=scope!=3, files=scope!=4;
-        Action<string> consider=path=>{
-            if(String.IsNullOrEmpty(path) || path.Length<3 || path[1]!=':' || !localDrives.Contains(path.Substring(0,3)))return;
-            var name=Path.GetFileName(path);
-            if(!words.All(w=>name.IndexOf(w,StringComparison.OrdinalIgnoreCase)>=0)||hits.ContainsKey(path))return;
-            try{
-                var attr=File.GetAttributes(path);
-                if((attr&(FileAttributes.System|FileAttributes.Hidden))!=0)return;
-                bool dir=(attr&FileAttributes.Directory)!=0;
-                if(dir?!folders:!files)return;
-                hits[path]=new Item{Name=name,Id=path,Local=true,Folder=dir};
-            }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}
-        };
-        // Search only filenames. Strip SQL wildcard characters, escape quotes and
-        // verify the original literal words against each result before showing it.
-        var terms=q.Split(new[]{' ','\t','%','_','[',']','*','?'},StringSplitOptions.RemoveEmptyEntries)
-            .OrderByDescending(t=>t.Length).Take(5).ToArray();
-        if(terms.Length!=0){
-            try{
-                using(var db=new OleDbConnection("Provider=Search.CollatorDSO;Extended Properties='Application=Windows';")){
-                    db.Open();
-                    foreach(bool folder in new[]{true,false}){
-                        token.ThrowIfCancellationRequested();
-                        if(folder?!folders:!files)continue;
-                        string sql="SELECT TOP 100 System.ItemPathDisplay FROM SYSTEMINDEX WHERE SCOPE='file:' AND System.ItemType "+
-                            (folder?"=":"<>")+" 'Directory' AND "+
-                            String.Join(" AND ",terms.Select(w=>"System.FileName LIKE '%"+w.Replace("'","''")+"%'"))+
-                            " ORDER BY System.DateModified DESC";
-                        using(var cmd=new OleDbCommand(sql,db)){
-                            cmd.CommandTimeout=3;
-                            using(var reader=cmd.ExecuteReader()){
-                                while(reader.Read()){
-                                    token.ThrowIfCancellationRequested();
-                                    consider(reader[0] as string);
-                                }
-                            }
-                        }
-                    }
-                    result.Indexed=true;
-                }
-            }catch(OperationCanceledException){throw;}catch(Exception ex){Debug.WriteLine(ex.Message);}
-        }
-        // Supplement the index with a bounded scan for recent and unindexed items.
-        var queue=new Queue<string>(PersonalFolders());
-        var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var clock=Stopwatch.StartNew();
-        int left=12000;
-        while(queue.Count>0 && left>0 && clock.ElapsedMilliseconds<350){
-            string parent=queue.Dequeue();
-            if(String.IsNullOrEmpty(parent) || parent.Length<3 || !localDrives.Contains(parent.Substring(0,3)) || !seen.Add(parent))continue;
-            token.ThrowIfCancellationRequested();
-            consider(parent);
-            try{
-                foreach(var entry in new DirectoryInfo(parent).EnumerateFileSystemInfos()){
-                    token.ThrowIfCancellationRequested();
-                    if(--left<0 || clock.ElapsedMilliseconds>=350)break;
-                    var attr=entry.Attributes;
-                    if((attr&(FileAttributes.System|FileAttributes.Hidden))!=0)continue;
-                    consider(entry.FullName);
-                    if((attr&(FileAttributes.Directory|FileAttributes.ReparsePoint))==FileAttributes.Directory)queue.Enqueue(entry.FullName);
-                }
-            }catch(IOException){}catch(UnauthorizedAccessException){}
-        }
-        result.Items=hits.Values.OrderBy(i=>String.Equals(i.Name,q,StringComparison.OrdinalIgnoreCase)?0:
-            String.Equals(Path.GetFileNameWithoutExtension(i.Name),q,StringComparison.OrdinalIgnoreCase)?1:
-            i.Name.StartsWith(q,StringComparison.OrdinalIgnoreCase)?2:3).ThenBy(i=>i.Name.Length)
-            .ThenBy(i=>i.Name).ThenBy(i=>i.Id).Take(60).ToList();
-        return result;
-    }
     readonly string[] filters={"All","Apps","Settings","Files","Folders"};
     readonly List<Button> tabs=new List<Button>();
     readonly TextBlock note=Label("",12);
     int scope;
     CancellationTokenSource running;
-    readonly SemaphoreSlim workers=new SemaphoreSlim(2);
     void Choose(int value){
         scope=value;
         for(int i=0;i<tabs.Count;i++){
@@ -153,15 +60,39 @@ partial class AeroDock {
             Render(builtins,null,search);
             if(!search)return;
             await Task.Delay(180,token);
-            await workers.WaitAsync(token);
-            Results local;
-            try{local=await Task.Run(()=>FindLocal(q,scope,token),token);}
-            finally{workers.Release();}
-            if(token.IsCancellationRequested || !menu.IsVisible)return;
-            var selected=matches.Count>index?matches[index]:null;
-            var list=builtins.Take(3).Concat(local.Items.Take(6)).Concat(builtins.Skip(3)).Concat(local.Items.Skip(6)).ToList();
-            note.Text=(local.Indexed?"":"Personal folders only   ·   ")+(local.Items.Count==0?"No matching local files or folders":"Enter  Open     Ctrl+Enter  Show in Explorer");
-            Render(list,selected,false);
+            int filter=scope;
+            var roots=await Task.Run(()=>DriveQuery.LocalRoots(),token);
+            token.ThrowIfCancellationRequested();
+            if(roots.Length==0){note.Text="No ready local drives";Render(builtins,null,false);return;}
+            var scan=new DriveQuery(q,filter,roots,token);
+            var task=scan.Run();
+            int version=0;
+            var files=new List<Item>();
+            bool done;
+            do{
+                await Task.WhenAny(task,Task.Delay(300,token));
+                if(token.IsCancellationRequested || !menu.IsVisible)return;
+                done=task.IsCompleted;
+                if(done)await task;
+                string progress;
+                var update=scan.Snapshot(ref version,out progress);
+                if(update!=null && !files.SequenceEqual(update)){
+                    var selected=matches.Count>index?matches[index]:null;
+                    files=update;
+                    var list=builtins.Take(3).Concat(files.Take(6)).Concat(builtins.Skip(3)).Concat(files.Skip(6)).ToList();
+                    double scrollPosition=scroll.VerticalOffset;
+                    Render(list,selected,false);
+                    if(scrollPosition>0)scroll.ScrollToVerticalOffset(scrollPosition);
+                }else if(done && files.Count==0 && builtins.Count==0)Render(builtins,null,false);
+                string summary=scan.Truncated?"Top 60 matches":files.Count==0?"No local matches":files.Count+" local match"+(files.Count==1?"":"es");
+                if(!done){
+                    note.Text=(progress.Length==0?"Finishing search":"Searching "+progress)+"   ·   "+
+                        Interlocked.Read(ref scan.Checked).ToString("N0")+" items checked"+(files.Count>0?"   ·   "+summary:"");
+                }else{
+                    note.Text=summary+"   ·   "+(scan.Unavailable>0?"Some drives unavailable":String.Join(", ",roots.Select(x=>x.TrimEnd('\\')))+" searched")+
+                        (files.Count>0?"   ·   Ctrl+Enter  Show in Explorer":"");
+                }
+            }while(!done);
         }catch(OperationCanceledException){}
         catch(Exception ex){if(!token.IsCancellationRequested)note.Text="File search unavailable. "+ex.Message;}
         finally{if(running==source)running=null;source.Dispose();}
@@ -203,7 +134,7 @@ partial class AeroDock {
             var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
             text.Children.Add(Label(item.Name));
             if(item.Local){
-                var parent=Label(Path.GetDirectoryName(item.Id),12);
+                var parent=Label(item.Id.Substring(0,Math.Max(3,item.Id.LastIndexOf('\\'))),12);
                 parent.Foreground=Ink("#AABAC9");parent.Margin=new Thickness(0,2,0,0);text.Children.Add(parent);
             }
             line.Children.Add(text);

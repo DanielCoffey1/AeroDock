@@ -12,7 +12,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads eight files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads nine files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -42,7 +42,9 @@ Press the **Windows key** and type a name. **All** includes local files and fold
 
 - **Enter** opens an app, setting, folder or common document. **Ctrl+Enter** or the button on a file or folder row shows the selected item in File Explorer.
 - Programs, scripts and unrecognized file types found as files are shown in Explorer. Installed app results still launch normally.
-- Search matches names on local fixed drives using the Windows Search index and a bounded scan of Desktop, Documents, Downloads, Pictures, Music and Videos. It shows up to 60 matching file and folder results. Hidden and system items are excluded. Unindexed and cloud-only items may be missing. AeroDock does not read document contents for search or save search history.
+- AeroDock checks ready local drive letters, including internal disks and connected USB drives. It skips mapped network drives. Connect a drive before you start a search, or change the query to refresh the drive list.
+- Windows Search supplies early matches when available. After you pause typing, AeroDock scans local file and folder names directly, even if indexing is disabled. The status line shows the drives still being searched and the number of items checked. Broad searches display the top 60 matches. Narrow the name to find more specific items.
+- A direct search can take time on large or slow drives. Change the query or close Start to cancel it. No file contents are read for search and no search history or filename database is saved. Hidden items may appear. Inaccessible locations, system-marked entries and reparse points such as junctions and some cloud placeholders are skipped.
 
 A gear icon and **Settings** label identify pages that open directly in the Settings app. Try **Wi-Fi**, **volume**, **screen resolution**, **add or remove programs**, or **Windows Update**.
 
@@ -83,4 +85,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the eight build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the nine build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
