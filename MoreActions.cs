@@ -54,7 +54,7 @@ partial class AeroDock {
             if(Current==null || Searching || busy)return;
             string parent=Current.Path;
             var dialog=new Window{Title="New text document",Owner=host,Width=440,SizeToContent=SizeToContent.Height,
-                ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#192331")};
+                ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#1E202C")};
             var body=new StackPanel{Margin=new Thickness(18)};dialog.Content=body;
             var input=Field("Document name");input.Text="New text document.txt";
             body.Children.Add(input);
@@ -96,39 +96,5 @@ partial class AeroDock {
             TransferQueue.Enqueue(move?1u:2u,files,target,false);
         }
 
-        void AddMoreActions(ContextMenu menu){
-            menu.Items.Add(new Separator());
-            Func<string,Action,MenuItem> entry=(title,run)=>{
-                var item=new MenuItem{Header=title};
-                item.Click+=(s,e)=>run();menu.Items.Add(item);return item;
-            };
-            var create=entry("New text document…",NewTextDocument);
-            var chooser=entry("Open with…",()=>ShellDetails(true));
-            var copy=entry("Copy full path",CopyFullPaths);
-            copy.InputGestureText="Ctrl+Shift+C";
-            var across=entry("Copy to other pane…",()=>SendAcross(false));
-            var move=entry("Move to other pane…",()=>SendAcross(true));
-            var properties=entry("Properties",()=>ShellDetails(false));
-            properties.InputGestureText="Alt+Enter";
-            menu.Opened+=(s,e)=>{
-                bool single=Selection.Count==1 && One!=null;
-                create.IsEnabled=!busy && Current!=null && !Searching;
-                chooser.Visibility=single && !One.Folder?Visibility.Visible:Visibility.Collapsed;
-                chooser.IsEnabled=!busy;
-                copy.IsEnabled=Selection.Count>0;
-                copy.Header=Selection.Count>1?"Copy full paths":"Copy full path";
-                var other=OtherPane;
-                across.Visibility=move.Visibility=other==null?Visibility.Collapsed:Visibility.Visible;
-                across.IsEnabled=move.IsEnabled=Selection.Count>0 && !busy && other!=null &&
-                    other.Current!=null && !other.Searching && !other.busy;
-                properties.IsEnabled=single && !busy;
-            };
-            PreviewKeyDown+=(s,e)=>{
-                if(e.Handled || !Listing.IsKeyboardFocusWithin)return;
-                var key=e.Key==Key.System?e.SystemKey:e.Key;
-                if(Keyboard.Modifiers==ModifierKeys.Alt && key==Key.Enter){e.Handled=true;ShellDetails(false);}
-                else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && key==Key.C){e.Handled=true;CopyFullPaths();}
-            };
-        }
     }
 }

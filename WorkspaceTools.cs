@@ -76,7 +76,7 @@ partial class AeroDock {
             var chosen=new HashSet<Row>(Selection.Cast<Row>());
             var selected=Listing.Items.Cast<Row>().Where(chosen.Contains).ToArray();
             var dialog=new Window{Title="Bulk rename",Owner=host,Width=650,Height=520,MinWidth=530,MinHeight=360,
-                WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#192331")};
+                WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#1E202C")};
             var body=new DockPanel{Margin=new Thickness(20)};dialog.Content=body;
             Place(body,Heading("Bulk rename  •  "+selected.Length+" items",18),Dock.Top);
             var modes=Bar();modes.Margin=new Thickness(0,12,0,0);Place(body,modes,Dock.Top);
@@ -95,7 +95,7 @@ partial class AeroDock {
             Add(actions,"Cancel","Cancel",()=>dialog.Close());
             var confirm=Command("Rename "+selected.Length+" items","Apply these names",delegate{},true);
             actions.Children.Add(confirm);Place(body,actions,Dock.Bottom);
-            var list=new ListBox{Background=Ink("#121A24"),Foreground=Brushes.White,BorderThickness=new Thickness(0),FontSize=14};
+            var list=new ListBox{Background=Ink("#161722"),Foreground=Brushes.White,BorderThickness=new Thickness(0),FontSize=14};
             body.Children.Add(list);
             List<RenameStep> plan=null;
             Action update=()=>{
@@ -220,25 +220,6 @@ partial class AeroDock {
             while(value>=1024 && unit<5){value/=1024;unit++;}
             return value.ToString("0.#")+" "+new[]{"B","KB","MB","GB","TB","PB"}[unit];
         }
-        void DriveLinks(){
-            foreach(var pair in storage){
-                string root=pair.Key;var data=pair.Value;
-                var button=Command("",root,()=>Visit(root));button.Height=data.Item3>0?61:34;
-                button.Margin=new Thickness(0,2,0,2);
-                var group=new StackPanel{Width=124};
-                group.Children.Add(Label(root.Substring(0,2)+"   "+(data.Item1.Length==0?"Local disk":data.Item1),13));
-                if(data.Item3>0){
-                    double used=Math.Max(0,Math.Min(1,1-data.Item2/(double)data.Item3));
-                    var track=new Grid{Height=4,Background=Shade(32),Margin=new Thickness(0,6,0,4)};
-                    track.Children.Add(new Border{HorizontalAlignment=HorizontalAlignment.Left,Width=used*124,
-                        Background=Ink(used>.9?"#FF9984":"#86D5FF")});
-                    group.Children.Add(track);group.Children.Add(Label(Amount(data.Item2)+" free",11));
-                }
-                button.Content=group;side.Children.Add(button);
-            }
-            var bin=Command("Recycle Bin","View deleted items in AeroFiles",OpenBin,InBin);
-            bin.Margin=new Thickness(0,10,0,0);side.Children.Add(bin);
-        }
         readonly StackPanel information=new StackPanel{Width=192,Margin=new Thickness(12,0,0,0)};
         readonly ScrollViewer inspector=new ScrollViewer{Visibility=Visibility.Collapsed,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         readonly TextBlock selectionInfo=Label("",12);
@@ -260,12 +241,12 @@ partial class AeroDock {
                 information.Children.Clear();
                 if(inspector.Visibility!=Visibility.Visible)return;
                 Action<string,string> detail=(name,value)=>{
-                    var title=Label(name,11);title.Foreground=Ink("#91BAD5");title.Margin=new Thickness(0,15,0,4);
+                    var title=Label(name,11);title.Foreground=Ink(Violet);title.Margin=new Thickness(0,15,0,4);
                     information.Children.Add(title);
                     var line=Label(value,13);line.TextWrapping=TextWrapping.Wrap;line.ToolTip=value;
                     information.Children.Add(line);
                 };
-                information.Children.Add(Heading("Details",16));
+                var header=new DockPanel();Place(header,Tool("\uE8BB","Close details",ShowInformation),Dock.Right);header.Children.Add(Heading("Details",16));information.Children.Add(header);
                 if(count==1 && item!=null){
                     var picture=Thumbnail(item,158);picture.Margin=new Thickness(0,18,0,2);information.Children.Add(picture);
                     detail("NAME",item.Name);

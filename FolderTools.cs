@@ -79,7 +79,7 @@ partial class AeroDock {
         }
         void EditFavorite(Favorite old){
             var dialog=new Window{Title=old==null?"Add to Quick Access":"Edit Quick Access shortcut",Owner=host,Width=520,
-                SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#192331")};
+                SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#1E202C")};
             var body=new StackPanel{Margin=new Thickness(20)};dialog.Content=body;
             var name=Field("Shortcut name");var path=Field("Folder path");
             path.Text=old==null?Current.Path:old.Target;name.Text=old==null?FolderTitle(path.Text):old.Name;
@@ -291,7 +291,7 @@ partial class AeroDock {
             var files=Selected();
             string folder=Searching?Path.GetDirectoryName(files[0]):Current.Path;
             var dialog=new Window{Owner=host,Title="Compress to ZIP",Width=510,SizeToContent=SizeToContent.Height,
-                ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#192331")};
+                ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#1E202C")};
             var body=new StackPanel{Margin=new Thickness(20)};dialog.Content=body;
             body.Children.Add(Heading("Compress "+files.Length+" selected item"+(files.Length==1?"":"s"),17));
             var name=Field("Archive name");name.Margin=new Thickness(0,14,0,10);

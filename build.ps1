@@ -8,10 +8,11 @@ $graphics = [Drawing.Graphics]::FromImage($bitmap)
 $png = [IO.MemoryStream]::new()
 try {
     $graphics.SmoothingMode = 'AntiAlias'
-    $graphics.FillEllipse([Drawing.Brushes]::MidnightBlue,0,0,127,127)
-    $graphics.FillRectangle([Drawing.Brushes]::DeepSkyBlue,29,34,30,48)
-    $graphics.FillRectangle([Drawing.Brushes]::LightSkyBlue,67,22,30,60)
-    $graphics.FillRectangle([Drawing.Brushes]::White,25,89,76,8)
+    $colors = '#EBE2FF','#D8B9FF','#C1B0FF','#9984ED'
+    for ($i=0;$i -lt 4;$i++) {
+        $brush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($colors[$i]))
+        try {$graphics.FillRectangle($brush, [int](8+($i%2)*60), [int](8+[Math]::Floor($i/2)*60), 52, 52)} finally {$brush.Dispose()}
+    }
     $bitmap.Save($png,[Drawing.Imaging.ImageFormat]::Png)
     $writer = [IO.BinaryWriter]::new([IO.File]::Create("$Destination\AeroDock.ico"))
     try {
@@ -21,5 +22,5 @@ try {
         $writer.Write($png.ToArray())
     } finally {$writer.Dispose()}
 } finally {$graphics.Dispose(); $bitmap.Dispose(); $png.Dispose()}
-& "$fx\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ "/win32icon:$Destination\AeroDock.ico" "/out:$Destination\AeroDock.exe" "/lib:$fx\WPF" /r:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,System.Xaml.dll,System.Data.dll,System.Xml.dll,System.Security.dll,System.IO.Compression.dll,System.Drawing.dll,System.Windows.Forms.dll,Microsoft.CSharp.dll "$PSScriptRoot\Native.cs" "$PSScriptRoot\AeroDock.cs" "$PSScriptRoot\Settings.cs" "$PSScriptRoot\DockActions.cs" "$PSScriptRoot\Launcher.cs" "$PSScriptRoot\FileSearch.cs" "$PSScriptRoot\DriveSearch.cs" "$PSScriptRoot\AeroFiles.cs" "$PSScriptRoot\FileTools.cs" "$PSScriptRoot\FileViews.cs" "$PSScriptRoot\FolderTools.cs" "$PSScriptRoot\Navigation.cs" "$PSScriptRoot\MoreActions.cs" "$PSScriptRoot\SearchTools.cs" "$PSScriptRoot\WorkspaceTools.cs" "$PSScriptRoot\ShellWindow.cs" "$PSScriptRoot\ShellTools.cs" "$PSScriptRoot\ArchiveBrowser.cs" "$PSScriptRoot\TransferQueue.cs" "$PSScriptRoot\FolderRouting.cs" "$PSScriptRoot\RecycleTab.cs" "$PSScriptRoot\RevealBridge.cs" "$PSScriptRoot\ShellSelection.cs"
+& "$fx\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ "/win32icon:$Destination\AeroDock.ico" "/out:$Destination\AeroDock.exe" "/lib:$fx\WPF" /r:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,System.Xaml.dll,System.Data.dll,System.Xml.dll,System.Security.dll,System.IO.Compression.dll,System.Drawing.dll,System.Windows.Forms.dll,Microsoft.CSharp.dll "$PSScriptRoot\Native.cs" "$PSScriptRoot\AeroDock.cs" "$PSScriptRoot\Settings.cs" "$PSScriptRoot\DockActions.cs" "$PSScriptRoot\Launcher.cs" "$PSScriptRoot\FileSearch.cs" "$PSScriptRoot\DriveSearch.cs" "$PSScriptRoot\AeroFiles.cs" "$PSScriptRoot\FileTools.cs" "$PSScriptRoot\FileViews.cs" "$PSScriptRoot\FolderTools.cs" "$PSScriptRoot\Navigation.cs" "$PSScriptRoot\MoreActions.cs" "$PSScriptRoot\SearchTools.cs" "$PSScriptRoot\WorkspaceTools.cs" "$PSScriptRoot\ShellWindow.cs" "$PSScriptRoot\ShellTools.cs" "$PSScriptRoot\ArchiveBrowser.cs" "$PSScriptRoot\TransferQueue.cs" "$PSScriptRoot\FolderRouting.cs" "$PSScriptRoot\RecycleTab.cs" "$PSScriptRoot\RevealBridge.cs" "$PSScriptRoot\ShellSelection.cs" "$PSScriptRoot\Atelier.cs" "$PSScriptRoot\LauncherView.cs"
 if ($LASTEXITCODE) {throw 'AeroDock compilation failed.'}

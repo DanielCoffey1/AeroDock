@@ -47,12 +47,16 @@ partial class AeroDock {
             return image;
         }
         static FrameworkElement Thumbnail(Row row,int size=40){
-            var placeholder=FileGlyph(row.Folder);placeholder.Width=size==40?20:size*.82;placeholder.Height=placeholder.Width*.91;
-            if(row.Folder)return placeholder;
+            var placeholder=Picture(FileArt(row.Folder,row.Name),size==40?24:size*.84,size==40?23:size*.8);
+            if(row.Folder){
+                if(size>40 && new[]{"Desktop","Documents","Downloads","Pictures","Videos","Music"}.Contains(row.Name))
+                    return LibraryIcon(row.Name,size*.84);
+                return placeholder;
+            }
             string ext=Path.GetExtension(row.Name);
             bool media=visual.Contains(ext);
-            if(!media && !documents.Contains(ext) && !plain.Contains(ext) && !String.Equals(ext,".exe",StringComparison.OrdinalIgnoreCase))return placeholder;
-            var frame=new Grid{Width=size,Height=size};frame.Children.Add(placeholder);
+            if(!media && !String.Equals(ext,".exe",StringComparison.OrdinalIgnoreCase))return placeholder;
+            var frame=new Grid{Width=size==40?29:size,Height=size==40?29:size};frame.Children.Add(placeholder);
             CancellationTokenSource source=null;
             frame.Loaded+=async (s,e)=>{
                 if(source!=null || frame.Children[0]!=placeholder)return;
@@ -82,7 +86,7 @@ partial class AeroDock {
             if(row==null){status.Text="Select an item to preview.";return;}
             var popup=new Window{Owner=host,Title="Quick preview",WindowStartupLocation=WindowStartupLocation.CenterOwner,
                 Width=Math.Min(host.ActualWidth*.86,940),Height=Math.Min(host.ActualHeight*.86,680),
-                Background=Ink("#131A24"),ShowInTaskbar=false};
+                Background=Ink("#181A24"),ShowInTaskbar=false};
             var body=new DockPanel{Margin=new Thickness(18)};popup.Content=body;
             var title=Heading(row.Name,19);title.Margin=new Thickness(0,0,0,8);Place(body,title,Dock.Top);
             var footer=Label("Space or Esc to close",12);footer.Margin=new Thickness(0,10,0,0);Place(body,footer,Dock.Bottom);
@@ -100,7 +104,7 @@ partial class AeroDock {
                     if(plain.Contains(ext)){
                         var text=await Task.Run(()=>TextSample(row.Full),cancel.Token);
                         if(text!=null && !cancel.IsCancellationRequested)box.Content=new TextBox{Text=text,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,
-                            Background=Ink("#1B2634"),Foreground=Brushes.White,FontFamily=new FontFamily("Consolas"),FontSize=15,
+                            Background=Ink("#242633"),Foreground=Brushes.White,FontFamily=new FontFamily("Consolas"),FontSize=15,
                             BorderThickness=new Thickness(0),Padding=new Thickness(14),VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
                     }else if(visual.Contains(ext)){
                         var image=await PictureAsync(row.Full,1280,cancel.Token);

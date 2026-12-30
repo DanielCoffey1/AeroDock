@@ -103,6 +103,7 @@ partial class AeroDock {
         internal static Button ButtonFor(Browser browser){
             Load();
             var button=Command("Transfers","Transfers, undo and redo",Show);
+            button.Tag=browser.Width>1040;browser.SizeChanged+=(s,e)=>button.Tag=browser.ActualWidth>1040;
             indicator=button;
             browser.Closed+=(s,e)=>{if(indicator==button)indicator=null;};
             Update();return button;
@@ -110,7 +111,7 @@ partial class AeroDock {
         static void Show(){
             if(panel!=null){panel.Activate();return;}
             var window=new Window{Title="AeroFiles transfers",Owner=App.browser,Width=700,Height=478,
-                MinWidth=600,MinHeight=380,Background=Ink("#192331"),WindowStartupLocation=WindowStartupLocation.CenterOwner};
+                MinWidth=600,MinHeight=380,Background=Ink("#1E202C"),WindowStartupLocation=WindowStartupLocation.CenterOwner};
             panel=window;
             var body=new DockPanel{Margin=new Thickness(20)};window.Content=body;
             var toolbar=new StackPanel{Orientation=Orientation.Horizontal};
@@ -123,11 +124,11 @@ partial class AeroDock {
             summary=Label("",13);summary.TextWrapping=TextWrapping.Wrap;summary.Margin=new Thickness(4,12,4,12);Place(body,summary,Dock.Top);
             var hint=Label("Undo is available this session for verified, conflict-free changes. Windows handles in-progress cancellation.",12);
             hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new Thickness(4,12,4,0);Place(body,hint,Dock.Bottom);
-            detail=new TextBox{Height=112,Background=Ink("#202C3C"),Foreground=Brushes.White,BorderThickness=new Thickness(0),
+            detail=new TextBox{Height=112,Background=Ink("#2A2C39"),Foreground=Brushes.White,BorderThickness=new Thickness(0),
                 IsReadOnly=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(8)};
             Place(body,detail,Dock.Bottom);
-            list=new ListBox{Background=Ink("#131C29"),Foreground=Brushes.White,BorderThickness=new Thickness(0)};
-            list.Resources[SystemColors.HighlightBrushKey]=Ink("#335D7C");
+            list=new ListBox{Background=Ink("#151621"),Foreground=Brushes.White,BorderThickness=new Thickness(0)};
+            list.Resources[SystemColors.HighlightBrushKey]=Ink("#3E395C");
             list.SelectionChanged+=(s,e)=>Selection();body.Children.Add(list);
             window.Closed+=(s,e)=>{panel=null;list=null;summary=null;detail=null;hold=remove=back=forward=null;};
             Update();window.Show();
@@ -140,8 +141,13 @@ partial class AeroDock {
         }
         static void Update(){
             if(indicator!=null){
-                indicator.Content="Transfers"+(unreadable?" !":jobs.Count==0?"":" ("+jobs.Count+")");
-                indicator.ToolTip=notice;
+                var row=Lineup();row.Children.Add(Glyph("\uE895",16,"#DADBEA"));
+                var caption=Caption(unreadable?"Transfers !":jobs.Count==0?"Transfers":"Transfers ("+jobs.Count+")",13,"#DADBEA",true);
+                caption.Margin=new Thickness(8,0,0,0);row.Children.Add(caption);indicator.Content=row;
+                var responsive=new Style(typeof(TextBlock));responsive.Setters.Add(new Setter(TextBlock.VisibilityProperty,Visibility.Collapsed));
+                var show=new DataTrigger{Binding=new System.Windows.Data.Binding("Tag"){Source=indicator},Value=true};
+                show.Setters.Add(new Setter(TextBlock.VisibilityProperty,Visibility.Visible));responsive.Triggers.Add(show);caption.Style=responsive;
+                indicator.ToolTip="Transfers, undo and redo   •   "+notice;
             }
             if(panel==null)return;
             var current=list.SelectedItem as Job;

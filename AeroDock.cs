@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.18.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.19.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -63,7 +63,7 @@ partial class AeroDock : Application {
             TextTrimming=TextTrimming.CharacterEllipsis};
     }
     static Border ActionBox(UIElement content,Action click,string hint) {
-        var box=new Border{Background=Brushes.Transparent,CornerRadius=new CornerRadius(8),Child=content,ToolTip=hint,Cursor=Cursors.Hand};
+        var box=new Border{Background=Brushes.Transparent,CornerRadius=new CornerRadius(9),Child=content,ToolTip=hint,Cursor=Cursors.Hand};
         box.MouseEnter+=(s,e)=>box.Background=Shade(24);
         box.MouseLeave+=(s,e)=>box.Background=Brushes.Transparent;
         box.MouseLeftButtonUp+=(s,e)=>{e.Handled=true; click();};
@@ -95,7 +95,7 @@ partial class AeroDock : Application {
             double scale=source.CompositionTarget.TransformToDevice.M11;
             w.Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,new Action(()=>{
                 if(w.IsVisible) Native.Frost(new WindowInteropHelper(w).Handle,(int)Math.Round(w.ActualWidth*scale),
-                    (int)Math.Round(w.ActualHeight*scale),(int)((title=="AeroDock"?9:30)*scale));
+                    (int)Math.Round(w.ActualHeight*scale),(int)((title=="AeroDock"?15:20)*scale));
             }));
         };
         return w;
@@ -115,7 +115,7 @@ partial class AeroDock : Application {
                 }
             } catch(System.Runtime.InteropServices.COMException){}
         }
-        filesApp.Image=Native.Icon("shell:AppsFolder\\Microsoft.Windows.Explorer")??Native.Icon(Pane.Home);
+        filesApp.Image=Emblem;
         apps.Add(filesApp);
         apps.Sort((a,b)=>String.Compare(a.Name,b.Name,true));
         LoadPreferences();
@@ -143,33 +143,11 @@ partial class AeroDock : Application {
     void SelectRow(int next){
         if(choices.Count==0)return;
         index=Math.Max(0,Math.Min(choices.Count-1,next));
-        for(int i=0;i<choices.Count;i++)choices[i].Background=i==index?Shade(30):Brushes.Transparent;
+        for(int i=0;i<choices.Count;i++)choices[i].Background=i==index?chosenBrush:Brushes.Transparent;
         choices[index].BringIntoView();
     }
     void MakeMenu(){
-        var panel=new DockPanel{Background=new SolidColorBrush(Color.FromArgb(110,12,14,18))};
-        var bottom=new DockPanel{Height=60,Background=Shade(14)};
-        var power=Command("","Power",()=>{if(powerOpen)BackToApps();else ShowPower();});
-        power.Content=Symbol("\uE7E8",18);power.Width=40;power.Height=36;
-        power.Margin=new Thickness(4,0,18,0);Place(bottom,power,Dock.Right);
-        var exit=ActionBox(Label("  Exit dock  "),()=>Shutdown(),"Restore the Windows taskbar");
-        exit.Margin=new Thickness(12);DockPanel.SetDock(exit,Dock.Right);bottom.Children.Add(exit);
-        var windows=ActionBox(Label("  Windows settings  "),()=>{menu.Hide();Process.Start("ms-settings:");},"Windows Settings");
-        windows.Margin=new Thickness(0,12,0,12);DockPanel.SetDock(windows,Dock.Right);bottom.Children.Add(windows);
-        var settings=ActionBox(Label("  Dock settings  "),ShowPreferences,"Customize AeroDock");
-        settings.Margin=new Thickness(0,12,0,12);DockPanel.SetDock(settings,Dock.Right);bottom.Children.Add(settings);
-        var user=Label(Environment.UserName);user.Margin=new Thickness(32,0,0,0);bottom.Children.Add(user);
-        DockPanel.SetDock(bottom,Dock.Bottom);panel.Children.Add(bottom);
-        var field=new DockPanel();
-        var glyph=Label("\uE721",16);glyph.FontFamily=new FontFamily("Segoe MDL2 Assets");glyph.Margin=new Thickness(15,0,12,0);
-        field.Children.Add(glyph);field.Children.Add(query);
-        var placeholder=Label("Search apps, settings, files and folders");placeholder.IsHitTestVisible=false;placeholder.Opacity=.66;placeholder.Margin=new Thickness(43,0,0,0);
-        var grid=new Grid();grid.Children.Add(field);grid.Children.Add(placeholder);
-        var bar=new Border{Background=Shade(18),Height=38,CornerRadius=new CornerRadius(19),Child=grid,
-            Margin=new Thickness(24,20,24,8),BorderThickness=new Thickness(1),BorderBrush=Shade(28)};
-        DockPanel.SetDock(bar,Dock.Top);panel.Children.Add(bar);
-        SetupSearch();panel.Children.Add(center);
-        menu=Glass("AeroDock Apps",panel);
+        menu=Glass("AeroDock Apps",ComposeLauncher());
         menu.Deactivated+=(s,e)=>menu.Hide();
         menu.IsVisibleChanged+=(s,e)=>{if(!menu.IsVisible){
                 if(running!=null)running.Cancel();
@@ -177,7 +155,6 @@ partial class AeroDock : Application {
                 query.Clear();matches.Clear();choices.Clear();rows.Children.Clear();
             }};
         query.GotKeyboardFocus+=(s,e)=>{if(powerOpen)BackToApps();};
-        query.TextChanged+=(s,e)=>{placeholder.Visibility=query.Text.Length==0?Visibility.Visible:Visibility.Hidden;Filter();};
         menu.PreviewKeyDown+=(s,e)=>{
             if(e.Key==Key.OemComma && Keyboard.Modifiers==ModifierKeys.Control)ShowPreferences();
             else if(powerOpen){
@@ -197,8 +174,8 @@ partial class AeroDock : Application {
     }
     void Toggle(){
         if(menu.IsVisible){menu.Hide();return;}
-        menu.Width=Math.Min(640,SystemParameters.PrimaryScreenWidth-24);
-        menu.Height=Math.Min(550,dock.Top-28);
+        menu.Width=Math.Min(712,SystemParameters.PrimaryScreenWidth-24);
+        menu.Height=Math.Min(582,dock.Top-28);
         menu.Left=(SystemParameters.PrimaryScreenWidth-menu.Width)/2;
         menu.Top=dock.Top-menu.Height-9;
         menu.Show();Native.SetForegroundWindow(new WindowInteropHelper(menu).Handle);menu.Activate();Choose(0);
@@ -206,10 +183,13 @@ partial class AeroDock : Application {
     void AddButton(FrameworkElement icon,string name,Action click,bool running,bool active,Slot slot=null){
         var grid=new Grid{Width=iconSize+gap,Height=iconSize+22};
         grid.Children.Add(icon);
-        if(running)grid.Children.Add(new Border{Background=active?Brushes.Wheat:Shade(135),Width=active?16:6,Height=3,
+        if(running)grid.Children.Add(new Border{Background=active?Fade("#D2BBFF","#A78DFF",0):Shade(150),Width=active?17:5,Height=3,
             CornerRadius=new CornerRadius(2),VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,2)});
         var box=ActionBox(grid,click,name);
-        if(active){box.Background=Shade(16);box.MouseLeave+=(s,e)=>box.Background=Shade(16);}
+        box.CornerRadius=new CornerRadius(11);
+        ToolTipService.SetInitialShowDelay(box,350);
+        if(active){var tint=Ink("#40ADA0F5");box.Background=tint;box.MouseLeave+=(s,e)=>box.Background=tint;}
+        box.MouseEnter+=(s,e)=>box.Background=Ink("#50BFB0F7");
         if(slot!=null)WireSlot(box,slot,click);
         strip.Children.Add(box);
     }
@@ -255,26 +235,26 @@ partial class AeroDock : Application {
                 Native.SetForegroundWindow(h);
             },h!=IntPtr.Zero,h!=IntPtr.Zero && h==foreground,slot);
         }
-        dock.Height=iconSize+24;
-        dock.Width=Math.Min(SystemParameters.PrimaryScreenWidth,strip.Children.Count*(iconSize+gap)+14);
+        dock.Height=iconSize+28;
+        dock.Width=Math.Min(SystemParameters.PrimaryScreenWidth,strip.Children.Count*(iconSize+gap)+18);
         dock.Left=(SystemParameters.PrimaryScreenWidth-dock.Width)/2;
         dock.Top=SystemParameters.PrimaryScreenHeight-dock.Height-(preview?60:0);
     }
     class UniformGridLogo : System.Windows.Controls.Primitives.UniformGrid {
         internal UniformGridLogo(){
             Rows=Columns=2;Width=Height=25;
-            foreach(string c in new[]{"#67DDFF","#38C0FA","#25ACF6","#1685EE"})
-                Children.Add(new Border{Background=(Brush)new BrushConverter().ConvertFromString(c),Margin=new Thickness(.55)});
+            foreach(string c in new[]{"#EBE2FF","#D8B9FF","#C1B0FF","#9984ED"})
+                Children.Add(new Border{Background=(Brush)new BrushConverter().ConvertFromString(c),Margin=new Thickness(.92),CornerRadius=new CornerRadius(2.4)});
         }
     }
     void Begin(bool test){
-        preview=test;Catalog();
+        preview=test;LoadTheme();Catalog();
         // Reuse the existing folder slot without writing to the user's pin file on startup.
         var folder=pins.FindIndex(a=>a.Id=="Microsoft.Windows.Explorer");
         if(folder>=0 && !explicitExplorer && !pins.Contains(filesApp))pins[folder]=filesApp;
         MakeMenu();
         var fit=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,Child=strip};
-        dock=Glass("AeroDock",new Border{Child=fit,Padding=new Thickness(7,1,7,1),Background=dockBrush});
+        dock=Glass("AeroDock",new Border{Child=fit,Padding=new Thickness(8,2,8,2),Background=dockBrush,BorderBrush=Fade("#829D90C5","#4349475F"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(15)});
         EnableDrops();dock.Height=48;dock.ShowActivated=false;
         dock.Closed+=(s,e)=>Shutdown();
         dock.MouseRightButtonUp+=(s,e)=>ShowPreferences();

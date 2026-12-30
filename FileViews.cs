@@ -123,7 +123,7 @@ partial class AeroDock {
         int paneNumber;
         static readonly string viewFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"views.txt");
         readonly ListBox tiles=new ListBox{SelectionMode=SelectionMode.Extended,BorderThickness=new Thickness(0),
-            Background=Ink("#191F28"),Foreground=Brushes.White,Visibility=Visibility.Collapsed};
+            Background=Ink(Paper),Foreground=Brushes.White,Visibility=Visibility.Collapsed};
         readonly Grid surface=new Grid();
         Button viewButton;
         readonly ContextMenu viewMenu=new ContextMenu();
@@ -219,14 +219,15 @@ partial class AeroDock {
             style.Setters.Add(new Setter(Control.TemplateProperty,new ControlTemplate(typeof(ListBoxItem)){VisualTree=border}));
             style.Setters.Add(new Setter(Control.BackgroundProperty,Brushes.Transparent));
             var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};
-            hover.Setters.Add(new Setter(Control.BackgroundProperty,Ink("#293B50")));style.Triggers.Add(hover);
+            hover.Setters.Add(new Setter(Control.BackgroundProperty,Ink("#292B39")));style.Triggers.Add(hover);
             var selected=new Trigger{Property=ListBoxItem.IsSelectedProperty,Value=true};
-            selected.Setters.Add(new Setter(Control.BackgroundProperty,Ink("#305577")));style.Triggers.Add(selected);
+            selected.Setters.Add(new Setter(Control.BackgroundProperty,Ink("#3B3755")));style.Triggers.Add(selected);
             tiles.ItemContainerStyle=style;
             TextSearch.SetTextPath(tiles,"Name");
             tiles.PreviewMouseRightButtonDown+=(s,e)=>{
                 var item=ItemsControl.ContainerFromElement(tiles,e.OriginalSource as DependencyObject) as ListBoxItem;
                 if(item!=null && !item.IsSelected)tiles.SelectedItem=item.Content;
+                if(item==null)tiles.UnselectAll();
             };
             tiles.MouseDoubleClick+=(s,e)=>{if(ItemsControl.ContainerFromElement(tiles,e.OriginalSource as DependencyObject) is ListBoxItem)Launch();};
             surface.PreviewMouseWheel+=(s,e)=>{
@@ -284,6 +285,10 @@ partial class AeroDock {
         internal void SetView(int layout,bool save=true){
             for(int i=0;i<layouts.Length;i++)((MenuItem)viewMenu.Items[i]).IsChecked=i==layout;
             viewButton.ToolTip="View  •  "+layouts[layout]+"   Ctrl + mouse wheel";
+            if(layoutsQuick!=null){
+                ((TextBlock)((StackPanel)layoutsQuick[0].Content).Children[0]).Foreground=Ink(layout==5?Violet:Muted);
+                ((TextBlock)((StackPanel)layoutsQuick[1].Content).Children[0]).Foreground=Ink(layout!=5?Violet:Muted);
+            }
             if(save)Remember(layout);
             if(mode==layout)return;
             // Keep the current data and selection when swapping the presentation.

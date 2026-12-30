@@ -26,6 +26,7 @@ partial class AeroDock {
         try{
             if(reveal && LocationOf(item)!=null){RevealItems(new[]{LocationOf(item)});return;}
             if(item.PathShortcut){OpenPin(item);menu.Hide();return;}
+            if(item==computerLink || item==recycleLink){ShowFiles(item.Name);return;}
             if(item==filesApp){ShowFiles();return;}
             if(item.Local){
                 if(!File.Exists(item.Id) && !Directory.Exists(item.Id) && item.Id.Length<260)throw new IOException("This item has moved or is no longer available.");
@@ -44,10 +45,8 @@ partial class AeroDock {
     CancellationTokenSource running;
     void Choose(int value){
         scope=value;
-        for(int i=0;i<tabs.Count;i++){
-            tabs[i].Background=i==scope?Ink("#8BDCFF"):Shade(16);
-            tabs[i].Foreground=i==scope?Ink("#112636"):Brushes.White;
-        }
+        for(int i=0;i<tabs.Count;i++)SideState(i,false);
+        launcherHint.Text=scope==0?"Search apps, settings, files and folders":"Search "+filters[scope].ToLowerInvariant();
         query.Focus();Filter();
     }
     int displayedVersion;
@@ -90,16 +89,8 @@ partial class AeroDock {
         catch(Exception ex){if(!token.IsCancellationRequested)note.Text="File search unavailable. "+ex.Message;}
         finally{if(running==source)running=null;source.Dispose();}
     }
-    static FrameworkElement FileGlyph(bool folder){
-        var path=new System.Windows.Shapes.Path{Width=21,Height=20,Stretch=Stretch.Uniform,
-            Fill=folder?Ink("#FFD078"):Ink("#A6DAFF")};
-        path.Data=Geometry.Parse(folder?
-            "M1,5 Q1,3 3,3 L9,3 12,6 21,6 Q23,6 23,8 L23,9 1,9 Z M1,10 L23,10 23,19 Q23,21 21,21 L3,21 Q1,21 1,19 Z":
-            "M4,1 H14 L20,7 V23 H4 Z M13,3 V8 H18 Z M7,12 H17 V13.5 H7 Z M7,16 H15 V17.5 H7 Z");
-        return path;
-    }
     void Render(List<Item> list,Item prior,bool pending){
-        matches=list;
+        ResultHeading();matches=list;
         rows.Children.Clear();choices.Clear();
         index=prior==null?0:Math.Max(0,list.IndexOf(prior));
         string section="";
@@ -108,33 +99,43 @@ partial class AeroDock {
                 string first=item.Name.Substring(0,1).ToUpper();
                 if(first!=section){
                     section=first;
-                    var header=Label(first,12);header.Margin=new Thickness(13,10,0,5);
-                    header.Opacity=.78;rows.Children.Add(header);
+                    var header=Caption(first,12,Violet,true);header.Margin=new Thickness(13,8,0,3);
+                    rows.Children.Add(header);
                 }
             }
             var line=new DockPanel();
             var icon=new ContentControl{Width=26,Height=26,VerticalContentAlignment=VerticalAlignment.Center,
                 HorizontalContentAlignment=HorizontalAlignment.Center,Margin=new Thickness(12,0,12,0)};
-            if(item.Local)icon.Content=FileGlyph(item.Folder);
+            bool shortcut=item==computerLink || item==recycleLink;
+            if(shortcut)icon.Content=Glyph(item==computerLink?"\uE7F8":"\uE74D",18,Violet);
+            else if(item.Local)icon.Content=Picture(FileArt(item.Folder,item.Name),24,23);
+            Button reveal=null;
             if(LocationOf(item)!=null){
-                var reveal=Command("","Show in AeroFiles",()=>Open(item,true));reveal.Content=Symbol("\uE8A7",15);
+                reveal=Tool("\uE8A7","Show in AeroFiles",()=>Open(item,true));reveal.Opacity=item.Local?1:0;
                 reveal.Width=36;reveal.Margin=new Thickness(6,0,8,0);
                 Place(line,reveal,Dock.Right);
             }else if(item.Keywords!=null)icon.Content=Symbol("\uE713",17);
-            var kind=Label(item.Local?(item.Folder?"Folder":Direct(item)?"File":"Show in AeroFiles"):item.Keywords!=null?"Settings":"App",12);
-            kind.Opacity=.7;kind.Margin=new Thickness(6,0,10,0);Place(line,kind,Dock.Right);
+            var kind=Label(shortcut?"AeroFiles":item.Local?(item.Folder?"Folder":Direct(item)?"File":"Show in AeroFiles"):item.Keywords!=null?"Settings":"App",12);
+            kind.Foreground=Ink("#ADAFC7");kind.Margin=new Thickness(6,0,10,0);Place(line,kind,Dock.Right);
+            if(query.Text.Length==0)kind.Visibility=Visibility.Collapsed;
             line.Children.Add(icon);
             var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
             text.Children.Add(Label(item.Name));
             if(item.Local){
                 var parent=Label(item.Id.Substring(0,Math.Max(3,item.Id.LastIndexOf('\\'))),12);
-                parent.Foreground=Ink("#AABAC9");parent.Margin=new Thickness(0,2,0,0);text.Children.Add(parent);
+                parent.Foreground=Ink("#B6B6CC");parent.Margin=new Thickness(0,2,0,0);text.Children.Add(parent);
             }
             line.Children.Add(text);
             var row=ActionBox(line,()=>Open(item,Keyboard.Modifiers==ModifierKeys.Control),item.Local?item.Id:item.Name);
-            row.Height=item.Local?55:43;
-            row.MouseLeave+=(s,e)=>{if(choices.Count>index && choices[index]==row)row.Background=Shade(30);};
-            if(!item.Local && item.Keywords==null)row.IsVisibleChanged+=(s,e)=>{if(row.IsVisible && icon.Content==null)icon.Content=Picture(item,24);};
+            row.Height=item.Local?56:44;
+            row.MouseEnter+=(s,e)=>{row.Background=hoverBrush;if(reveal!=null)reveal.Opacity=1;};
+            if(reveal!=null && !item.Local){
+                reveal.GotKeyboardFocus+=(s,e)=>reveal.Opacity=1;
+                reveal.LostKeyboardFocus+=(s,e)=>{if(!row.IsMouseOver)reveal.Opacity=0;};
+                row.MouseLeave+=(s,e)=>{if(!reveal.IsKeyboardFocusWithin)reveal.Opacity=0;};
+            }
+            row.MouseLeave+=(s,e)=>{if(choices.Count>index && choices[index]==row)row.Background=chosenBrush;};
+            if(!shortcut && !item.Local && item.Keywords==null)row.IsVisibleChanged+=(s,e)=>{if(row.IsVisible && icon.Content==null)icon.Content=Picture(item,24);};
             choices.Add(row);rows.Children.Add(row);
         }
         if(matches.Count==0){
@@ -142,23 +143,7 @@ partial class AeroDock {
             empty.Margin=new Thickness(12,20,12,0);empty.Opacity=.75;rows.Children.Add(empty);
         }
         if(index==0)scroll.ScrollToTop();
-        if(choices.Count>0){choices[index].Background=Shade(30);if(index>0)choices[index].BringIntoView();}
+        if(choices.Count>0){choices[index].Background=chosenBrush;if(index>0)choices[index].BringIntoView();}
     }
     readonly DockPanel searchBody=new DockPanel();
-    void SetupSearch(){
-        var chips=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(20,0,20,5)};
-        for(int i=0;i<filters.Length;i++){
-            int tab=i;
-            var b=Command(filters[i],filters[i],()=>Choose(tab));
-            b.MouseLeave+=(s,e)=>b.Background=scope==tab?Ink("#8BDCFF"):Shade(16);
-            b.MouseEnter+=(s,e)=>b.Background=scope==tab?Ink("#8BDCFF"):Shade(40);
-            tabs.Add(b);chips.Children.Add(b);
-        }
-        Place(searchBody,chips,Dock.Top);
-        note.Margin=new Thickness(28,6,20,8);note.Foreground=Ink("#BDD0DD");Place(searchBody,note,Dock.Bottom);
-        scroll.Content=rows;scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;
-        scroll.Margin=new Thickness(22,0,22,0);searchBody.Children.Add(scroll);
-
-        center.Content=searchBody;
-    }
 }

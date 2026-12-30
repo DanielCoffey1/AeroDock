@@ -64,7 +64,8 @@ partial class AeroDock {
             }
         }catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex.Message);}
         foreach(var a in links.Values)if(!result.Contains(a))result.Add(a);
-        return result;
+        // Route the imported folder button before saving. A later explicit Windows Explorer pin stays native.
+        return result.Select(a=>a.Id=="Microsoft.Windows.Explorer"?filesApp:a).Distinct().ToList();
     }
     void LoadPreferences(){
         try {
@@ -81,7 +82,7 @@ partial class AeroDock {
         }catch(IOException){}
         ApplyTint();
     }
-    void ApplyTint(){dockBrush.Color=Color.FromArgb((byte)Math.Round(darkness*2.55),20,22,26);}
+    void ApplyTint(){dockBrush.Color=Color.FromArgb((byte)Math.Round(darkness*2.55),24,23,39);}
     bool SaveLines(string file,IEnumerable<string> lines){
         string tmp=file+"."+Guid.NewGuid().ToString("N");
         try{
@@ -115,7 +116,7 @@ partial class AeroDock {
     }
     static Button Command(string title,string hint,Action run,bool accent=false){
         var b=new Button{Content=title,ToolTip=hint,Foreground=accent?Ink("#10232E"):Brushes.White,
-            Background=accent?Ink("#85D7FF"):Shade(21),BorderThickness=new Thickness(0),Height=30,FontSize=13,
+            Background=accent?Ink("#C6B6FF"):Shade(21),BorderThickness=new Thickness(0),Height=30,FontSize=13,
             Padding=new Thickness(10,0,10,0),Margin=new Thickness(4,0,0,0),Cursor=Cursors.Hand};
         AutomationProperties.SetName(b,hint);
         var frame=new FrameworkElementFactory(typeof(Border));
@@ -128,7 +129,7 @@ partial class AeroDock {
         frame.AppendChild(presenter);
         b.Template=new ControlTemplate(typeof(Button)){VisualTree=frame};
         Brush normal=b.Background;
-        b.MouseEnter+=(s,e)=>b.Background=accent?Brushes.LightCyan:Shade(48);
+        b.MouseEnter+=(s,e)=>b.Background=accent?Ink("#DFD4FF"):Shade(48);
         b.MouseLeave+=(s,e)=>b.Background=normal;
         b.IsEnabledChanged+=(s,e)=>b.Opacity=b.IsEnabled?1:.3;
         b.Click+=(s,e)=>run();return b;
@@ -170,7 +171,7 @@ partial class AeroDock {
     static Slider Setting(Panel host,string title,string unit,int min,int max,int value,Action<int> changed){
         var group=new StackPanel{Margin=new Thickness(0,0,18,0)};
         var caption=new DockPanel();
-        var readout=Label(value+unit,13);readout.Foreground=Ink("#85D7FF");
+        var readout=Label(value+unit,13);readout.Foreground=Ink("#C6B6FF");
         Place(caption,readout,Dock.Right);caption.Children.Add(Label(title,13));group.Children.Add(caption);
         var slider=new Slider{Minimum=min,Maximum=max,Value=value,IsSnapToTickEnabled=true,TickFrequency=1,
             Margin=new Thickness(0,9,0,0)};
@@ -181,12 +182,13 @@ partial class AeroDock {
     void ShowPreferences(){
         menu.Hide();
         if(preferences!=null){preferences.Activate();return;}
-        var root=new DockPanel{Background=Ink("#191C22")};
+        var root=new DockPanel{Background=Ink("#191B26")};
         var body=new DockPanel{Margin=new Thickness(26,20,26,22)};root.Children.Add(body);
         var top=new DockPanel{Margin=new Thickness(0,0,0,18)};
         Place(top,Command("Done","Close dock settings",()=>preferences.Close(),true),Dock.Right);
         status=Label("Changes save automatically",12);status.Foreground=Ink("#ADC0CD");status.Margin=new Thickness(8,0,14,0);
-        Place(top,status,Dock.Right);top.Children.Add(Heading("Dock settings",23));Place(body,top,Dock.Top);
+        Place(top,status,Dock.Right);var mark=Wordmark();Place(top,mark,Dock.Left);
+        var heading=Caption("Settings",17,Muted);heading.Margin=new Thickness(10,0,0,0);top.Children.Add(heading);Place(body,top,Dock.Top);
         var appearance=new DockPanel();
         var head=new DockPanel{Margin=new Thickness(0,0,0,14)};
         var running=new CheckBox{Content="Show unpinned running apps",Foreground=Brushes.White,IsChecked=showRunning,

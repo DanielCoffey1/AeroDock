@@ -11,7 +11,7 @@ partial class AeroDock {
         // Intentionally memory-only and shared across panes for this app session.
         static readonly List<string> recentFolders=new List<string>();
         readonly StackPanel crumbs=new StackPanel{Orientation=Orientation.Horizontal,ClipToBounds=true};
-        readonly Grid pathSurface=new Grid{Height=34,Focusable=true,ClipToBounds=true,Margin=new Thickness(10,0,0,0)};
+        readonly Grid pathSurface=new Grid{Height=34,Focusable=true,ClipToBounds=true,Margin=new Thickness(4,0,0,0)};
         readonly Button pathOptions=Command("⌄","Folder actions and recent locations",delegate{});
         string breadcrumbPath;
 
@@ -23,14 +23,14 @@ partial class AeroDock {
             catch(System.Runtime.InteropServices.ExternalException){status.Text="Clipboard unavailable. Try again.";}
         }
         static void LocationAction(ContextMenu menu,string title,Action run){
-            var item=new MenuItem{Header=Label(title,13),Background=Ink("#233246")};
+            var item=new MenuItem{Header=Label(title,13),Background=Ink("#242531")};
             System.Windows.Automation.AutomationProperties.SetName(item,title);
             item.Click+=(s,e)=>run();
             menu.Items.Add(item);
         }
         static ContextMenu LocationMenu(){
             return new ContextMenu{Placement=PlacementMode.Bottom,MaxWidth=560,MaxHeight=430,
-                Background=Ink("#233246"),BorderBrush=Ink("#42566D"),Padding=new Thickness(2)};
+                Background=Ink("#242531"),BorderBrush=Ink("#424354"),Padding=new Thickness(2)};
         }
         void ShowLocations(){
             if(Current==null)return;
@@ -51,7 +51,8 @@ partial class AeroDock {
             menu.PlacementTarget=pathOptions;menu.IsOpen=true;
         }
         FrameworkElement NavigationBar(){
-            var panel=new DockPanel{Background=Ink("#283342")};
+            var panel=new DockPanel{Background=System.Windows.Media.Brushes.Transparent};
+            Flat(pathOptions);pathOptions.Content=Glyph("\uE70D",11);
             pathOptions.Margin=new Thickness(1,2,2,2);pathOptions.Padding=new Thickness(6,0,6,0);
             pathOptions.Click+=(s,e)=>ShowLocations();
             Place(panel,pathOptions,Dock.Right);
@@ -70,7 +71,7 @@ partial class AeroDock {
             }),true);
             panel.MouseLeftButtonDown+=(s,e)=>{e.Handled=true;EditPath();};
             panel.MouseRightButtonUp+=(s,e)=>{e.Handled=true;ShowLocations();};
-            crumbs.SizeChanged+=(s,e)=>{if(e.WidthChanged)DrawBreadcrumbs();};
+            pathSurface.SizeChanged+=(s,e)=>{if(e.WidthChanged)DrawBreadcrumbs();};
             PreviewMouseDown+=(s,e)=>{
                 if(Current==null || (e.ChangedButton!=MouseButton.XButton1 && e.ChangedButton!=MouseButton.XButton2))return;
                 e.Handled=true;History(e.ChangedButton==MouseButton.XButton2);
@@ -88,8 +89,8 @@ partial class AeroDock {
             DrawBreadcrumbs();
         }
         static Button Segment(string name,string path,Action open,double width){
-            var button=Command("",path,open);
-            var label=Label(name,13);
+            var button=Command("",path,open);Flat(button);
+            var label=Caption(name,13,"#D9DAE6");
             label.MaxWidth=Math.Max(1,width-12);button.Content=label;
             button.Padding=new Thickness(5,0,5,0);button.Margin=new Thickness(1,0,1,0);
             button.MaxWidth=Math.Max(1,width-2);
@@ -97,7 +98,7 @@ partial class AeroDock {
         }
         void DrawBreadcrumbs(){
             crumbs.Children.Clear();
-            double space=crumbs.ActualWidth;
+            double space=pathSurface.ActualWidth-48;
             if(String.IsNullOrEmpty(breadcrumbPath) || space<1)return;
             // Work backwards from the current folder to keep it visible in split view.
             var paths=new List<string>();
@@ -118,9 +119,13 @@ partial class AeroDock {
                     else if(current)EditPath();
                     else Visit(target);
                 },limit);
+                if(current){
+                    var titleLabel=(TextBlock)segment.Content;
+                    titleLabel.FontWeight=FontWeights.SemiBold;titleLabel.Foreground=Ink(Text);
+                }
                 segment.Measure(new Size(Double.PositiveInfinity,34));
                 double needed=segment.DesiredSize.Width+(i==0?0:13);
-                if(i>0 && needed+(i<paths.Count-1?30:0)>space){
+                if(i>0 && (i>=4 || needed+(i<paths.Count-1?30:0)>space)){
                     if(space>=28){
                         var menu=LocationMenu();
                         for(int j=i;j<paths.Count;j++){

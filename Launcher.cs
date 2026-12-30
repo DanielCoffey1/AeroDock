@@ -115,19 +115,24 @@ Troubleshoot|troubleshoot|fix problems";
         if(entry.Keywords!=null && full.Contains(needle))return 3;
         return words.Length>0 && words.All(w=>full.Contains(w))?4:99;
     }
+    readonly Item computerLink=new Item{Name=pcTitle,Id="AeroDock.ThisPC"};
+    readonly Item recycleLink=new Item{Name=binTitle,Id="AeroDock.RecycleBin"};
     List<Item> Lookup(string q){
         if(q.Length==0)return apps.ToList();
         string term=NormalizeQuery(q);
         if(term.Length==0)return apps.Where(x=>x.Name.Contains(q)).ToList();
         var words=q.Split(new[]{' ','\t'},StringSplitOptions.RemoveEmptyEntries)
             .Select(NormalizeQuery).Where(w=>w.Length>0 && w!="settings" && w!="setting" && w!="and" && w!="or" && w!="the").ToArray();
-        return apps.Concat(pages).Select(x=>new{Entry=x,Rank=Score(x,term,words)})
+        // Prefer the chosen file manager while keeping the native Explorer result available.
+        bool preferFiles=(term=="explorer" || term=="fileexplorer" || term=="windowsexplorer") && FolderDefault("Directory");
+        return apps.Concat(pages).Concat(new[]{computerLink,recycleLink}).Select(x=>new{Entry=x,
+            Rank=(x==filesApp && preferFiles) || (x==computerLink && term=="mycomputer") ? -1 : Score(x,term,words)})
             .Where(x=>x.Rank<99).OrderBy(x=>x.Rank).ThenBy(x=>x.Entry.Keywords==null?0:1)
             .ThenBy(x=>x.Entry.Name.Length).Select(x=>x.Entry).ToList();
     }
     static TextBlock Symbol(string code,int size){
         var text=Label(code,size);
-        text.FontFamily=new FontFamily("Segoe MDL2 Assets");text.Foreground=Ink("#85D7FF");
+        text.FontFamily=new FontFamily("Segoe MDL2 Assets");text.Foreground=Ink("#C6B6FF");
         text.TextAlignment=TextAlignment.Center;return text;
     }
 
@@ -140,11 +145,13 @@ Troubleshoot|troubleshoot|fix problems";
     bool powerOpen,confirming;
     void BackToApps(){
         powerOpen=confirming=false;
+        for(int i=0;i<tabs.Count;i++)SideState(i,false);
         center.Content=searchBody;
         if(menu.IsVisible)query.Focus();
     }
     void ShowPower(){
         powerOpen=true;confirming=false;
+        for(int i=0;i<tabs.Count;i++)SideState(i,false);
         var list=new StackPanel{Width=310,VerticalAlignment=VerticalAlignment.Center};
         var heading=Heading("Power",20);heading.Margin=new Thickness(8,0,0,10);list.Children.Add(heading);
         foreach(PowerAction action in Enum.GetValues(typeof(PowerAction))){

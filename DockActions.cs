@@ -115,7 +115,7 @@ partial class AeroDock {
     static MenuItem DockCommand(string caption,string glyph){
         var line=new DockPanel();
         var symbol=Label(glyph,15);symbol.FontFamily=new FontFamily("Segoe MDL2 Assets");
-        symbol.Width=27;symbol.Foreground=Ink("#85D7FF");line.Children.Add(symbol);
+        symbol.Width=27;symbol.Foreground=Ink("#C6B6FF");line.Children.Add(symbol);
         line.Children.Add(Label(caption,13));
         var item=new MenuItem{Header=line,Height=34,Cursor=Cursors.Hand,Background=Brushes.Transparent};
         System.Windows.Automation.AutomationProperties.SetName(item,caption);
@@ -140,8 +140,8 @@ partial class AeroDock {
         var frame=new FrameworkElementFactory(typeof(Border));
         frame.SetValue(Border.CornerRadiusProperty,new CornerRadius(12));
         frame.SetValue(Border.BorderThicknessProperty,new Thickness(1));
-        frame.SetValue(Border.BorderBrushProperty,Ink("#484C54"));
-        frame.SetValue(Border.BackgroundProperty,Ink("#21242B"));
+        frame.SetValue(Border.BorderBrushProperty,Ink("#424354"));
+        frame.SetValue(Border.BackgroundProperty,Ink("#242531"));
         frame.SetValue(Border.PaddingProperty,new Thickness(5));
         frame.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter)));
         menuBox.Template=new ControlTemplate(typeof(ContextMenu)){VisualTree=frame};

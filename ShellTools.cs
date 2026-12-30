@@ -64,12 +64,12 @@ partial class AeroDock {
             try{ShellWindow.Open(kind,paths);}
             catch(Exception ex){MessageBox.Show(host,ex.Message,"Windows shell");}
         }
-        void NativeTools(ContextMenu menu){
-            menu.Items.Add(new Separator());
+        void NativeTools(ContextMenu menu,MenuItem extra){
+            extra.Items.Add(new Separator());
             var security=new MenuItem{Header="Permissions…"};
             var windows=new MenuItem{Header="Windows actions…",InputGestureText="Shift+F10"};
             var provider=new MenuItem{Header="Cloud provider actions…"};
-            menu.Items.Add(security);menu.Items.Add(provider);menu.Items.Add(windows);
+            extra.Items.Add(security);extra.Items.Add(provider);extra.Items.Add(windows);
             security.Click+=(s,e)=>{if(One!=null)Permissions(One.Full);};
             windows.Click+=(s,e)=>NativeSelection();
             provider.Click+=(s,e)=>NativeSelection();
@@ -108,13 +108,13 @@ partial class AeroDock {
         }
         void Permissions(string path){
             var dialog=new Window{Title="Permissions",Owner=host,Width=675,Height=520,WindowStartupLocation=WindowStartupLocation.CenterOwner,
-                Background=Ink("#171E29"),MinWidth=490,MinHeight=340};
+                Background=Ink("#191B25"),MinWidth=490,MinHeight=340};
             var body=new DockPanel{Margin=new Thickness(20)};dialog.Content=body;
             var heading=Heading(Path.GetFileName(path),18);heading.ToolTip=path;Place(body,heading,Dock.Top);
             var note=Label("Windows access rules. Group membership and deny rules can affect effective access.",12);
             note.TextWrapping=TextWrapping.Wrap;note.Margin=new Thickness(0,8,0,14);Place(body,note,Dock.Top);
             var actions=Bar();actions.Margin=new Thickness(0,12,0,0);actions.HorizontalAlignment=HorizontalAlignment.Right;
-            var list=new ListBox{Background=Ink("#202B39"),Foreground=System.Windows.Media.Brushes.White,BorderThickness=new Thickness(0)};
+            var list=new ListBox{Background=Ink("#242633"),Foreground=System.Windows.Media.Brushes.White,BorderThickness=new Thickness(0)};
             var style=new Style(typeof(ListBoxItem));style.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(12,8,12,8)));list.ItemContainerStyle=style;
             Func<Task> refresh=async ()=>{
                 list.ItemsSource=new[]{"Reading access rules…"};
