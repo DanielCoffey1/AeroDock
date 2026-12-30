@@ -56,6 +56,12 @@ Open **AeroFiles** from the launcher, the folder pin or **Win+E**. The existing 
 
 Use **+ Add folder** in the left sidebar to enter a name and path or browse for a folder. You can also right-click a folder in the file list and choose **Pin to Quick Access**. Right-click a sidebar shortcut to edit its name or target, move it up or down, or remove it. These actions leave the underlying folders untouched. Drive entries are automatic. In split view, switch to Single view to edit the sidebar.
 
+### Create a ZIP
+
+Select files and folders together with **Ctrl+click** or **Shift+click**, or use **Ctrl+A** for everything in the current listing. Right-click a selected item and choose **Compress to ZIP…**. Edit the name, optionally choose **Browse** for another destination, then select **Create ZIP**. The archive is selected when finished.
+
+AeroFiles includes nested files and empty folders. Originals stay in place. Existing archives are never overwritten. Choose a destination outside the selected folders. If selected items from different locations have the same name, the ZIP adds a number to distinguish them. Symbolic links, junctions and cloud placeholders are not followed. An unavailable item stops the operation so the ZIP is not silently incomplete.
+
 ### Extract ZIP files
 
 Select one ZIP file and click **Extract ZIP** in the toolbar or right-click menu. Confirm the destination to extract into a new folder beside the archive. If a folder with that name exists, AeroFiles adds a number. The new folder opens on completion. Keep AeroDock running during extraction. Use a dedicated archive tool for password-protected ZIPs, unsupported compression methods, long paths, or archives exceeding 100,000 entries or 32 GiB expanded.

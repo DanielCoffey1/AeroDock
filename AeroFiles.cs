@@ -270,9 +270,11 @@ partial class AeroDock {
             };
             var menu=new ContextMenu();grid.ContextMenu=menu;
             Action<string,Action> action=(label,run)=>{var m=new MenuItem{Header=label};m.Click+=(s,e)=>run();menu.Items.Add(m);};
+            var pack=new MenuItem{Header="Compress to ZIP…"};pack.Click+=(s,e)=>Compress();menu.Items.Add(pack);
             var unpack=new MenuItem{Header="Extract ZIP…"};unpack.Click+=(s,e)=>Extract();menu.Items.Add(unpack);
             var pin=new MenuItem{Header="Pin to Quick Access"};pin.Click+=(s,e)=>{if(One!=null && One.Folder)PinFolder(One.Full);};menu.Items.Add(pin);
             menu.Opened+=(s,e)=>{
+                pack.IsEnabled=!busy && Selection.Count>0;
                 unpack.Visibility=Selection.Count==1 && Zip(One)?Visibility.Visible:Visibility.Collapsed;
                 pin.Visibility=Selection.Count==1 && One!=null && One.Folder?Visibility.Visible:Visibility.Collapsed;
             };
@@ -567,6 +569,7 @@ partial class AeroDock {
             else if(key==Key.Escape){search.Clear();address.Text=Current.Path;Listing.Focus();}
             else if(mods==(ModifierKeys.Control|ModifierKeys.Shift) && key==Key.N)Edit(true);
             else if(address.IsKeyboardFocusWithin || search.IsKeyboardFocusWithin)return;
+            else if(mods==ModifierKeys.Control && key==Key.A){if(mode==5)grid.SelectAll();else tiles.SelectAll();}
             else if(mods==ModifierKeys.Control && key==Key.C)Copy(false);
             else if(mods==ModifierKeys.Control && key==Key.X)Copy(true);
             else if(mods==ModifierKeys.Control && key==Key.V)Paste();

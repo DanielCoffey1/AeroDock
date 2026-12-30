@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -205,6 +206,152 @@ partial class AeroDock {
                 }
             }
         }
+        static string SuggestedZip(string folder,string[] files){
+            string stem=files.Length==1?(Directory.Exists(files[0])?Path.GetFileName(files[0]):Path.GetFileNameWithoutExtension(files[0])):"Archive";
+            if(String.IsNullOrWhiteSpace(stem))stem="Archive";
+            string name=stem+".zip";
+            for(int i=2;File.Exists(Path.Combine(folder,name)) || Directory.Exists(Path.Combine(folder,name));i++)
+                name=stem+" ("+i+").zip";
+            return name;
+        }
+
+        // Stage next to the destination. Only publish after the central directory
+        // has been written successfully, and never replace an existing archive.
+        static void Pack(string[] files,string destination,CancellationToken token,IProgress<string> progress){
+            if(files.Length==0)throw new IOException("Select at least one file or folder.");
+            string folder=Path.GetDirectoryName(destination);
+            string temp=Path.Combine(folder,".af-"+Guid.NewGuid().ToString("N")+".tmp");
+            bool created=false;
+            try{
+                using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                    created=true;
+                    using(var zip=new ZipArchive(output,ZipArchiveMode.Create)){
+                        var buffer=new byte[81920];
+                        var roots=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        var pending=new Stack<KeyValuePair<string,string>>();
+                        foreach(var file in files){
+                            token.ThrowIfCancellationRequested();
+                            string leaf=Path.GetFileName(file);
+                            if(String.IsNullOrEmpty(leaf))throw new IOException("Choose a folder or file instead of a drive root.");
+                            string name=leaf;
+                            string ext=Directory.Exists(file)?"":Path.GetExtension(leaf);
+                            for(int i=2;!roots.Add(name);i++)name=leaf.Substring(0,leaf.Length-ext.Length)+" ("+i+")"+ext;
+                            pending.Push(new KeyValuePair<string,string>(file,name));
+                        }
+                        var clock=System.Diagnostics.Stopwatch.StartNew();
+                        int count=0;
+                        while(pending.Count!=0){
+                            token.ThrowIfCancellationRequested();
+                            var item=pending.Pop();
+                            string path=item.Key;
+                            if(String.Equals(path,temp,StringComparison.OrdinalIgnoreCase))continue;
+                            var attr=File.GetAttributes(path);
+                            if((attr&FileAttributes.ReparsePoint)!=0)
+                                throw new IOException("Cannot include a symbolic link, junction or cloud placeholder. Select local files instead.\n"+path);
+                            bool dir=(attr&FileAttributes.Directory)!=0;
+                            var entry=zip.CreateEntry(item.Value+(dir?"/":""),CompressionLevel.Optimal);
+                            var modified=File.GetLastWriteTime(path);
+                            if(modified.Year>=1980 && modified.Year<=2107)entry.LastWriteTime=modified;
+                            if(dir){
+                                foreach(var child in Directory.EnumerateFileSystemEntries(path)){
+                                    token.ThrowIfCancellationRequested();
+                                    pending.Push(new KeyValuePair<string,string>(child,item.Value+"/"+Path.GetFileName(child)));
+                                }
+                            }else{
+                                using(var input=File.OpenRead(path))
+                                using(var data=entry.Open()){
+                                    int n;
+                                    while((n=input.Read(buffer,0,buffer.Length))>0){
+                                        token.ThrowIfCancellationRequested();
+                                        data.Write(buffer,0,n);
+                                        if(progress!=null && clock.ElapsedMilliseconds>150){
+                                            progress.Report(item.Value+"   •   "+(input.Position*100.0/input.Length).ToString("0")+"%");
+                                            clock.Restart();
+                                        }
+                                    }
+                                }
+                            }
+                            count++;
+                            if(progress!=null && clock.ElapsedMilliseconds>150){
+                                progress.Report(count.ToString("N0")+" entries packed");clock.Restart();
+                            }
+                        }
+                    }
+                }
+                token.ThrowIfCancellationRequested();
+                File.Move(temp,destination);
+                created=false;
+            }finally{
+                if(created)File.Delete(temp);
+            }
+        }
+
+        void Compress(){
+            if(busy || Selection.Count==0)return;
+            var files=Selected();
+            string folder=Searching?Path.GetDirectoryName(files[0]):Current.Path;
+            var dialog=new Window{Owner=host,Title="Compress to ZIP",Width=510,SizeToContent=SizeToContent.Height,
+                ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#192331")};
+            var body=new StackPanel{Margin=new Thickness(20)};dialog.Content=body;
+            body.Children.Add(Heading("Compress "+files.Length+" selected item"+(files.Length==1?"":"s"),17));
+            var name=Field("Archive name");name.Margin=new Thickness(0,14,0,10);
+            name.Text=SuggestedZip(folder,files);body.Children.Add(name);
+            var line=new DockPanel();
+            var location=Label(folder,13);location.ToolTip=folder;
+            var browse=Command("Browse","Choose destination",()=>{
+                using(var pick=new System.Windows.Forms.FolderBrowserDialog()){
+                    pick.SelectedPath=folder;
+                    if(pick.ShowDialog()==System.Windows.Forms.DialogResult.OK){
+                        folder=pick.SelectedPath;location.Text=folder;location.ToolTip=folder;
+                    }
+                }
+            });
+            Place(line,browse,Dock.Right);line.Children.Add(location);body.Children.Add(line);
+            var note=Label("Folder contents and empty folders are included.",13);
+            note.Margin=new Thickness(0,14,0,14);note.Foreground=Ink("#BDD4EB");body.Children.Add(note);
+            var bar=Bar();bar.HorizontalAlignment=HorizontalAlignment.Right;body.Children.Add(bar);
+            CancellationTokenSource working=null;
+            Action cancel=()=>{
+                if(working==null)dialog.Close();
+                else{working.Cancel();note.Text="Canceling…";}
+            };
+            Add(bar,"Cancel","Cancel",cancel);
+            var create=Command("Create ZIP","Create ZIP",()=>{},true);
+            create.IsDefault=true;bar.Children.Add(create);
+            string result=null;
+            create.Click+=async (s,e)=>{
+                if(working!=null)return;
+                try{
+                    string filename=name.Text.Trim();
+                    if(filename.Length==0 || filename.Equals(".zip",StringComparison.OrdinalIgnoreCase))throw new IOException("Enter an archive name.");
+                    if(!filename.EndsWith(".zip",StringComparison.OrdinalIgnoreCase))filename+=".zip";
+                    string target=ChildName(folder,filename);
+                    foreach(var path in files)if(target.StartsWith(path+"\\",StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("Choose a destination outside the selected folders.");
+                    create.IsEnabled=name.IsEnabled=browse.IsEnabled=false;
+                    working=new CancellationTokenSource();var token=working.Token;
+                    note.Text="Compressing…";
+                    var progress=new Progress<string>(message=>{if(working!=null && !token.IsCancellationRequested)note.Text=message;});
+                    await Task.Run(()=>Pack(files,target,token,progress));
+                    result=target;
+                }catch(OperationCanceledException){note.Text="Canceled.";}
+                catch(Exception ex){note.Text=ex.Message;note.ToolTip=ex.Message;note.TextWrapping=TextWrapping.Wrap;}
+                finally{
+                    bool canceled=working!=null && working.IsCancellationRequested;
+                    if(working!=null)working.Dispose();
+                    working=null;
+                    create.IsEnabled=name.IsEnabled=browse.IsEnabled=true;
+                    if(result!=null || canceled)dialog.Close();
+                }
+            };
+            dialog.Closing+=(s,e)=>{if(working!=null){e.Cancel=true;cancel();}};
+            dialog.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){e.Handled=true;cancel();}};
+            name.Select(0,name.Text.Length-4);name.Focus();
+            busy=true;
+            try{dialog.ShowDialog();}finally{busy=false;}
+            if(result!=null && !closed)Visit(folder,result);
+        }
+
         async void Extract(){
             if(busy || Selection.Count!=1 || !Zip(One))return;
             try{
