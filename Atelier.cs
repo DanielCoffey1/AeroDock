@@ -480,6 +480,10 @@ partial class AeroDock {
             var m=new ContextMenu();int n=Selection.Count;
             if(n>0){
                 if(n==1)MenuAction(m,"Quick preview",PreviewFile,"\uE890","Space");
+                if(n==1 && IsPicture(One)){
+                    var picture=One;
+                    MenuAction(m,BackgroundAction,()=>SetBackground(picture),"\uE91B").IsEnabled=!settingBackground;
+                }
                 MenuAction(m,"Cut",()=>Copy(true),"\uE8C6","Ctrl+X");
                 MenuAction(m,"Copy",()=>Copy(false),"\uE8C8","Ctrl+C");
                 MenuAction(m,n>1?"Bulk rename…":"Rename",()=>Edit(false),"\uE8AC","F2");
@@ -503,6 +507,9 @@ partial class AeroDock {
             var open=MenuAction(menu,"Open",Launch,"\uE8E5","Enter");
             var tab=MenuAction(menu,"Open in new tab",()=>{if(One!=null && One.Folder)NewPage(One.Full);},"\uE78B");
             var quick=MenuAction(menu,"Quick preview",PreviewFile,"\uE890","Space");
+            Row picture=null;
+            var background=MenuAction(menu,BackgroundAction,()=>SetBackground(picture),"\uE91B");
+            background.ToolTip="Apply this picture to all monitors";
             var pin=MenuAction(menu,"Pin to Quick Access",()=>{if(One!=null && One.Folder)PinFolder(One.Full);},"\uE718");
             var reveal=MenuAction(menu,"Show containing folder",()=>{
                 var paths=Selected();
@@ -538,6 +545,9 @@ partial class AeroDock {
                 int n=Selection.Count;bool single=n==1 && One!=null;
                 Visibility yes=Visibility.Visible,no=Visibility.Collapsed;
                 open.Visibility=quick.Visibility=properties.Visibility=single?yes:no;
+                picture=single && IsPicture(One)?One:null;
+                background.Visibility=picture!=null?yes:no;
+                background.IsEnabled=!settingBackground;
                 tab.Visibility=pin.Visibility=single && One.Folder?yes:no;
                 cut.Visibility=copy.Visibility=rename.Visibility=remove.Visibility=pack.Visibility=n>0?yes:no;
                 folder.Visibility=create.Visibility=n==0 && !Searching?yes:no;

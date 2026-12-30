@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
+using System.Windows.Media.Imaging;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -34,6 +36,51 @@ partial class AeroDock {
                 }
             }catch(Exception ex){status.Text=ex.Message;}
         }
+        const string BackgroundAction="Set as desktop background";
+        [ComImport,Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD")]
+        class DesktopWallpaper {}
+        [ComImport,Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IDesktopWallpaper {
+            void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitor,
+                              [MarshalAs(UnmanagedType.LPWStr)] string path);
+        }
+
+        static bool settingBackground;
+        static bool IsPicture(Row row){
+            return row!=null && !row.Folder && pictureExtensions.Contains(Path.GetExtension(row.Name));
+        }
+        static void ApplyBackground(string path){
+            // Ask the installed Windows codecs to recognize the file before changing the desktop.
+            using(var input=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                var decoder=BitmapDecoder.Create(input,BitmapCreateOptions.IgnoreColorProfile,BitmapCacheOption.None);
+                if(decoder.Frames.Count==0 || decoder.Frames[0].PixelWidth<1 || decoder.Frames[0].PixelHeight<1)
+                    throw new InvalidDataException("The picture has no readable image.");
+            }
+            var desktop=(IDesktopWallpaper)new DesktopWallpaper();
+            try{
+                // A null monitor sets the picture on all displays. Leave the user's fit setting alone.
+                desktop.SetWallpaper(null,path);
+            }finally{Marshal.ReleaseComObject(desktop);}
+        }
+        async void SetBackground(Row image,TextBlock feedback=null){
+            if(!IsPicture(image) || settingBackground)return;
+            settingBackground=true;
+            string path=image.Full;
+            var target=feedback??status;
+            target.ToolTip=null;
+            target.Text="Setting desktop background…";
+            try{
+                await Task.Run(()=>ApplyBackground(path));
+                target.Text="Desktop background set to "+image.Name;
+            }catch(Exception ex){
+                target.Text=ex is FileNotFoundException || ex is DirectoryNotFoundException?
+                    "This picture is no longer available.":ex is UnauthorizedAccessException?
+                    "Access denied. Choose a picture you can open.":
+                    "Could not set this background. Try a local JPEG or PNG.";
+                target.ToolTip=ex.Message;
+            }finally{settingBackground=false;}
+        }
+
         void CopyFullPaths(){
             var paths=Selected();
             if(paths.Length==0)return;

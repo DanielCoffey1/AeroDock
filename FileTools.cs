@@ -13,8 +13,10 @@ using System.Windows.Media;
 partial class AeroDock {
     sealed partial class Pane {
         static readonly SemaphoreSlim decoders=new SemaphoreSlim(3);
+        static readonly HashSet<string> pictureExtensions=new HashSet<string>(
+            ".jpg .jpeg .jpe .jfif .png .bmp .gif .tif .tiff .webp .heic .heif .avif".Split(' '),StringComparer.OrdinalIgnoreCase);
         static readonly HashSet<string> visual=new HashSet<string>(
-            ".jpg .jpeg .png .bmp .gif .tif .tiff .webp .heic .mp4 .mov .mkv .avi .wmv .pdf .mp3 .m4a .flac".Split(' '),StringComparer.OrdinalIgnoreCase);
+            pictureExtensions.Concat(".mp4 .mov .mkv .avi .wmv .pdf .mp3 .m4a .flac".Split(' ')),StringComparer.OrdinalIgnoreCase);
         static readonly HashSet<string> plain=new HashSet<string>(
             ".txt .md .log .csv .json .xml .ini .cs .ps1 .py .js .ts .css .html .yaml .yml .toml .sql .cpp .h .rs .java .bat .cmd .config".Split(' '),StringComparer.OrdinalIgnoreCase);
         static bool LocalMedia(string path){
@@ -89,13 +91,20 @@ partial class AeroDock {
                 Background=Ink("#181A24"),ShowInTaskbar=false};
             var body=new DockPanel{Margin=new Thickness(18)};popup.Content=body;
             var title=Heading(row.Name,19);title.Margin=new Thickness(0,0,0,8);Place(body,title,Dock.Top);
-            var footer=Label("Space or Esc to close",12);footer.Margin=new Thickness(0,10,0,0);Place(body,footer,Dock.Bottom);
+            var actions=new DockPanel{Margin=new Thickness(0,10,0,0)};
+            var footer=Label("Space or Esc to close",12);
+            if(IsPicture(row)){
+                var background=Tool("\uE91B",BackgroundAction,()=>SetBackground(row,footer),BackgroundAction);
+                background.ToolTip="Apply this picture to all monitors";
+                Place(actions,background,Dock.Right);
+            }
+            actions.Children.Add(footer);Place(body,actions,Dock.Bottom);
             var box=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch};
             body.Children.Add(box);
             var details=Label("Loading preview…",15);details.TextWrapping=TextWrapping.Wrap;box.Content=details;
             var cancel=new CancellationTokenSource();
             popup.Closed+=(s,e)=>cancel.Cancel();
-            popup.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Space || e.Key==Key.Escape){e.Handled=true;popup.Close();}};
+            popup.PreviewKeyDown+=(s,e)=>{if((e.Key==Key.Space && !(Keyboard.FocusedElement is Button)) || e.Key==Key.Escape){e.Handled=true;popup.Close();}};
             popup.Loaded+=async (s,e)=>{
                 try{
                     string ext=Path.GetExtension(row.Name);
