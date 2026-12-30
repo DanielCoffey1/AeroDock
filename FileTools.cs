@@ -27,17 +27,17 @@ partial class AeroDock {
                 return await Task.Run(()=>LocalMedia(path)?Native.Icon(path,size,8):null,token);
             }finally{decoders.Release();}
         }
-        static FrameworkElement Thumbnail(Row row){
-            var placeholder=FileGlyph(row.Folder);placeholder.Width=20;placeholder.Height=19;
+        static FrameworkElement Thumbnail(Row row,int size=40){
+            var placeholder=FileGlyph(row.Folder);placeholder.Width=size==40?20:size*.82;placeholder.Height=placeholder.Width*.91;
             if(row.Folder || !visual.Contains(Path.GetExtension(row.Name)))return placeholder;
-            var frame=new Grid{Width=40,Height=40};frame.Children.Add(placeholder);
+            var frame=new Grid{Width=size,Height=size};frame.Children.Add(placeholder);
             CancellationTokenSource source=null;
             frame.Loaded+=async (s,e)=>{
                 if(source!=null || frame.Children[0]!=placeholder)return;
                 var job=source=new CancellationTokenSource();
                 try{
                     await Task.Delay(65,job.Token);
-                    var image=await PictureAsync(row.Full,96,job.Token);
+                    var image=await PictureAsync(row.Full,Math.Max(48,size*2),job.Token);
                     if(image!=null && !job.IsCancellationRequested){
                         frame.Children.Clear();frame.Children.Add(new Image{Source=image,Stretch=Stretch.Uniform});
                     }
@@ -93,22 +93,22 @@ partial class AeroDock {
         bool ownDrag;
         void WireDrag(){
             Point start=new Point();Row pending=null;
-            grid.PreviewMouseLeftButtonDown+=(s,e)=>{
-                var container=ItemsControl.ContainerFromElement(grid,e.OriginalSource as DependencyObject) as DataGridRow;
-                pending=container==null?null:container.Item as Row;
-                start=e.GetPosition(grid);
+            surface.PreviewMouseLeftButtonDown+=(s,e)=>{
+                var container=ItemsControl.ContainerFromElement(Listing,e.OriginalSource as DependencyObject) as FrameworkElement;
+                pending=container==null?null:container.DataContext as Row;
+                start=e.GetPosition(surface);
             };
-            grid.PreviewMouseLeftButtonUp+=(s,e)=>pending=null;
-            grid.PreviewMouseMove+=(s,e)=>{
+            surface.PreviewMouseLeftButtonUp+=(s,e)=>pending=null;
+            surface.PreviewMouseMove+=(s,e)=>{
                 if(pending==null || ownDrag || e.LeftButton!=MouseButtonState.Pressed)return;
-                var delta=e.GetPosition(grid)-start;
+                var delta=e.GetPosition(surface)-start;
                 if(Math.Abs(delta.X)<SystemParameters.MinimumHorizontalDragDistance && Math.Abs(delta.Y)<SystemParameters.MinimumVerticalDragDistance)return;
-                var paths=grid.SelectedItems.Contains(pending)?Selected():new[]{pending.Full};
+                var paths=Selection.Contains(pending)?Selected():new[]{pending.Full};
                 pending=null;
                 var app=(AeroDock)Application.Current;
                 try{
                     ownDrag=true;app.filesDragging=true;app.UpdateVisibility();
-                    DragDrop.DoDragDrop(grid,new DataObject(DataFormats.FileDrop,paths),DragDropEffects.Copy|DragDropEffects.Link);
+                    DragDrop.DoDragDrop(Listing,new DataObject(DataFormats.FileDrop,paths),DragDropEffects.Copy|DragDropEffects.Link);
                 }catch(Exception ex){status.Text=ex.Message;}
                 finally{ownDrag=false;app.filesDragging=false;app.UpdateVisibility();}
             };

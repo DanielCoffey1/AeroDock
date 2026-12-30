@@ -14,7 +14,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads eleven files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads twelve files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -42,6 +42,8 @@ Preview runs above the current taskbar without installation. Click the blue Star
 
 Open **AeroFiles** from the launcher, the folder pin or **Win+E**. The existing File Explorer pin takes you to AeroFiles on upgrade. You can pin Windows File Explorer separately in Dock settings. AeroFiles shares the AeroDock process and filename index. Closing its window leaves the dock running.
 
+- Choose **View** in either pane or hold **Ctrl** and scroll over the files to change layouts. Each pane remembers its last choice on this PC. Tabs in the same pane share a layout. New installations start in **Details**.
+- **Ctrl+Shift+1** through **Ctrl+Shift+4** select Extra large, Large, Medium and Small icons respectively. **Ctrl+Shift+5** selects a compact List. **Ctrl+Shift+6** returns to Details with sortable columns. Hover over a tile to see its full path.
 - Press **F3** or choose **Split view** to browse two folders side by side. Each pane has its own tabs, history and search. Click a pane or press **F6** to switch. Drag the divider to resize. Right-click **Home** for locations in compact view. Drag files into the other pane to copy them after confirmation. **Single view** closes the right pane.
 - Visible media rows load thumbnails in the background. Select a file and press **Space** or choose **Preview**. Press **Space** or **Esc** to close. Images and media use Windows thumbnail providers, so formats such as PDF and video may only show a still or file details. Text previews show up to 32,768 characters. Offline placeholders, network paths and unsupported formats fall back to icons or details.
 - Use the sidebar to browse common folders and drives. **Ctrl+L** focuses the path bar, **Alt+Left/Right** goes back or forward, **Alt+Up** goes up a level and **F5** reloads the folder. Select a column heading to sort. Directory listings load in the background and the grid reuses rows as you scroll.
@@ -105,4 +107,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the eleven build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the twelve build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
