@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$Preview,[switch]$NoStartup,[switch]$Uninstall,[switch]$ApplyTheme,[switch]$KeepTheme)
 $ErrorActionPreference = 'Stop'
-$version = '1.24.0'
+$version = '1.24.1'
 $dest = Join-Path $env:LOCALAPPDATA 'AeroDock'
 $exe = Join-Path $dest 'AeroDock.exe'
 $installer = Join-Path $dest 'install.ps1'

@@ -94,20 +94,54 @@ partial class AeroDock {
                 c.PushTransform(new ScaleTransform(h/116,h/100));c.DrawGeometry(fill,null,tree);
                 c.Pop();c.Pop();
             };
+            // For the narrow islands, build the tree line directly on the upper
+            // ridge and clip the entire stand to the lower, water-facing edge.
+            Action<string,double[],string,double,int,double> island=(color,ridge,bank,end,count,height)=>{
+                var fill=Ink(color);
+                double start=ridge[0],sign=end>start?1:-1;
+                var edge=new StreamGeometry();
+                using(var g=edge.Open()){
+                    g.BeginFigure(new Point(start,ridge[1]),true,false);
+                    for(int k=2;k<ridge.Length;k+=2)g.LineTo(new Point(ridge[k],ridge[k+1]),true,false);
+                    g.LineTo(new Point(ridge[ridge.Length-2],1080),true,false);
+                    g.LineTo(new Point(start,1080),true,false);
+                }
+                c.PushClip(Geometry.Parse(bank));
+                c.DrawGeometry(fill,null,edge);
+                for(int i=0;i<count;i++){
+                    double t=rand.NextDouble(),x=start+(end-start)*t;
+                    double h=height*(.22+rand.NextDouble())*(1-t*.75);
+                    if(t>.76)h*=1-.92*(t-.76)/.24;
+                    int k=2;
+                    while(k<ridge.Length-2 && sign*(x-ridge[k])>0)k+=2;
+                    double u=(x-ridge[k-2])/(ridge[k]-ridge[k-2]);
+                    double ground=ridge[k-1]+u*(ridge[k+1]-ridge[k-1]);
+                    pine(x,ground+h*(.10+.39*rand.NextDouble()),h,fill);
+                }
+                c.Pop();
+            };
+            island("#393573",new double[]{0,553,174,574,331,601,472,635,599,674,851,751,1027,776},
+                "M0 0H1027V776L812 789 0 849Z",842,550,76);
+            island("#393573",new double[]{1920,525,1718,615,1532,662,1424,724,1254,764},
+                "M1920 0H1254V764L1671 768 1920 738Z",1378,430,76);
+            island("#29275C",new double[]{0,545,196,627,427,689,654,771,862,817},
+                "M0 0H862V817L532 849 0 897Z",692,383,101);
+            island("#29275C",new double[]{1920,577,1740,618,1538,751,1431,782,1309,803},
+                "M1920 0H1309V803L1920 819Z",1433,314,108);
+            island("#1E1C46",new double[]{0,691,341,766,578,824,772,835,981,869,1212,888},
+                "M0 0H1212V888L763 909 0 976Z",740,320,134);
+            island("#1E1C46",new double[]{1920,683,1682,790,1589,792,1434,835,1362,841},
+                "M1920 0H1362V841L1658 873 1920 864Z",1459,212,126);
             Action<string,string,double,double,double,double,int,double> shore=(color,outline,x0,x1,y0,y1,count,height)=>{
                 var fill=Ink(color);Shape(c,fill,outline);
                 for(int i=0;i<count;i++){
                     double t=rand.NextDouble();
                     double h=height*(.22+rand.NextDouble())*(1-t*.75);
+                    // Taper the foreground stands so the tips are separated from the far bank.
+                    if(t>.34)h*=1-.80*(t-.34)/.66;
                     pine(x0+(x1-x0)*t,y0+(y1-y0)*t+rand.NextDouble()*9,h,fill);
                 }
             };
-            shore("#393573","M0 553 Q360 589 599 674L851 751 1027 776 812 789 0 849Z",0,842,560,759,550,76);
-            shore("#393573","M1920 525L1718 615 1532 662 1424 724 1254 764 1671 768 1920 738Z",1920,1378,555,753,430,76);
-            shore("#29275C","M0 545L196 627 427 689 654 771 862 817 532 849 0 897Z",0,692,588,805,383,101);
-            shore("#29275C","M1920 577L1740 618 1538 751 1431 782 1309 803 1920 819Z",1920,1433,593,803,314,108);
-            shore("#1E1C46","M0 691L341 766 578 824 772 835 981 869 1212 888 763 909 0 976Z",0,740,748,890,320,134);
-            shore("#1E1C46","M1920 683L1682 790 1589 792 1434 835 1362 841 1658 873 1920 864Z",1920,1459,751,862,212,126);
             shore("#141630","M0 697L347 807 594 874 787 937 1003 976 1350 925 1594 867 1920 813V1080H0Z",0,936,769,1001,425,221);
             shore("#141630","M1920 761L1505 894 1211 955 1021 997 1920 1080Z",1920,1220,846,992,259,200);
             shore("#0E1028","M0 732L188 824 460 926 722 984 1095 1029 1436 981 1746 859 1920 800V1080H0Z",0,638,803,990,130,231);

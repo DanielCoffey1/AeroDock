@@ -149,11 +149,15 @@ partial class AeroDock {
             uint status;manager.GetStatus(out status);
             if((status&2)!=0)throw new InvalidOperationException("A wallpaper slideshow is active.");
             Directory.CreateDirectory(themeFolder);
-            if(!File.Exists(themePicture)){
-                RenderTwilight(themePicture+".tmp");
-                File.Move(themePicture+".tmp",themePicture);
-            }
             SaveTheme(manager);
+            // Regenerate only for an explicit theme application or first install.
+            // This also picks up artwork corrections without changing user themes on update.
+            var temp=themePicture+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try{
+                RenderTwilight(temp);
+                if(File.Exists(themePicture))File.Replace(temp,themePicture,null);
+                else File.Move(temp,themePicture);
+            }finally{if(File.Exists(temp))File.Delete(temp);}
             try{
                 SetTone(tones[0],0);
                 // IDesktopWallpaper also lists disconnected monitors.
