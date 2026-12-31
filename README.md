@@ -9,7 +9,7 @@
 
 **AeroDock** puts your favorite apps, folders and shortcuts on a centered dock. Tap the **Windows key** to find an app, a setting or a file. Press **Win+E** to open **AeroFiles**, the built-in file manager.
 
-Drag a shortcut onto the dock to pin it. Drag it left or right to put it where you want it. The dock hides when you maximize a window or go fullscreen on the primary display.
+Drag a desktop shortcut onto the dock to pin it. [Game shortcuts keep their icons](docs/guide.md#drag-to-pin) across restarts. Drag pins left or right to rearrange them. The dock hides when you maximize a window or go fullscreen on the primary display.
 
 ## Install or update
 

@@ -108,6 +108,10 @@ partial class AeroDock {
         var before=pins.ToArray();
         change();
         if(!SavePins()){pins.Clear();pins.AddRange(before);}
+        else{
+            foreach(var item in before.Except(pins))ForgetShortcut(item);
+            foreach(var item in pins.Except(before))RememberShortcut(item);
+        }
         sessionOrder.Clear();Redraw();if(pinnedList!=null)RenderLists();
     }
     static SolidColorBrush Ink(string hex){return new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));}

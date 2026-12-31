@@ -91,6 +91,7 @@ partial class AeroDock {
         }
         void Changed(string path){
             if(quitting || (cache!=null && (Ignore.Equals(path,cache) || Ignore.Equals(path,cache+".tmp"))))return;
+            if(Ignore.Equals(path,shortcutDir) || path.StartsWith(shortcutPrefix,StringComparison.OrdinalIgnoreCase))return;
             int i=path.LastIndexOf('\\');
             if(i<2)return;
             lock(gate){
@@ -178,6 +179,7 @@ partial class AeroDock {
         static extern FileAttributes GetFileAttributesW(string path);
         const FileAttributes Skip=FileAttributes.System|FileAttributes.ReparsePoint;
         Block Read(string parent){
+            if(Ignore.Equals(parent,shortcutPrefix))return null;
             string path=@"\\?\"+parent;
             if(parent.Length>3 && (GetFileAttributesW(path.TrimEnd('\\'))&Skip)!=0)return null;
             Entry entry;
@@ -193,6 +195,7 @@ partial class AeroDock {
                 do{
                     var name=entry.Name;
                     if(name=="." || name==".." || String.IsNullOrEmpty(name) || (entry.Attributes&Skip)!=0)continue;
+                    if(Ignore.Equals(name,"PinnedShortcuts") && Ignore.Equals(parent+name,shortcutDir))continue;
                     if(cache!=null && name.StartsWith("names.idx",StringComparison.OrdinalIgnoreCase) &&
                         (Ignore.Equals(parent+name,cache) || Ignore.Equals(parent+name,cache+".tmp")))continue;
                     rows.Add(new Record(name,(entry.Attributes&FileAttributes.Directory)!=0));

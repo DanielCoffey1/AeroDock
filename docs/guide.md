@@ -37,7 +37,7 @@ Preview runs above the current taskbar without installation. Click the lavender 
 
 ## Remove
 
-Go to **Settings → Apps → Installed apps**, find **AeroDock**, select **… → Uninstall** and confirm. The uninstaller closes the dock, restores the taskbar, and removes its shortcuts, program files, the local index and local pins. Copy `%LOCALAPPDATA%\AeroDock\pins.txt` first if you want to save your pins.
+Go to **Settings → Apps → Installed apps**, find **AeroDock**, select **… → Uninstall** and confirm. The uninstaller closes the dock, restores the taskbar, and removes its shortcuts, program files, the local index and local pins. To back up your pins, copy `pins.txt` and the `PinnedShortcuts` folder from `%LOCALAPPDATA%\AeroDock` before uninstalling.
 
 To remove it from PowerShell instead, run
 
@@ -72,7 +72,11 @@ Right-click Start or the dock background for settings, or choose **Dock settings
 
 Drag one or more local files, folders, executables or shortcut files (**.lnk** or **.url**) from the desktop, Windows File Explorer or AeroFiles onto the dock. Drop near the desired position. If Windows File Explorer is maximized and the dock is hidden, restore its window first. AeroFiles shows the dock during a drag.
 
-Pinning keeps the original in place. A pin points to the original path, so keep shortcuts where they are. If you move one, right-click to unpin it and drag it back from the new location. Clicking a shortcut uses the Windows default action, including game launchers. Only pin and open shortcuts you trust. Pins remain local to your account.
+**Desktop shortcuts and Steam games.** Drag a `.lnk` or `.url` shortcut onto the dock. AeroDock saves the icon and a local copy of the shortcut in `%LOCALAPPDATA%\AeroDock\PinnedShortcuts`. When you click the pin, AeroDock opens the original shortcut if it’s available. If you move or remove the original, AeroDock can use the saved copy. The game or app still needs to be installed. Only pin shortcuts you trust.
+
+Existing pins gain a saved copy at startup if the original shortcut is still available. If an old shortcut was already missing, unpin it and drag a fresh shortcut onto the dock. Unpinning removes the saved copy and icon while leaving the original alone.
+
+**Files, folders and executables.** These pins point to the original path. If you move an item, unpin it and drag it back from the new location. AeroDock keeps your pins on this PC.
 
 ## Windows key behavior
 

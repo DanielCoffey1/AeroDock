@@ -121,7 +121,17 @@ internal static class Native {
                 var dc=GetDC(IntPtr.Zero);
                 try {if(GetDIBits(dc,bmp,0,(uint)b.Height,bytes,header,0)==0)return null;}
                 finally{ReleaseDC(IntPtr.Zero,dc);}
-                var src=BitmapSource.Create(b.Width,b.Height,96,96,PixelFormats.Pbgra32,null,bytes,b.Width*4);
+                // Some shell icons have straight alpha. Treating them as premultiplied
+                // clips translucent pixels when the dock saves the image as PNG.
+                var format=PixelFormats.Pbgra32;
+                if(flags==4)for(int i=0;i<bytes.Length;i+=4){
+                    byte alpha=bytes[i+3];
+                    if(bytes[i]>alpha || bytes[i+1]>alpha || bytes[i+2]>alpha){
+                        format=PixelFormats.Bgra32;
+                        break;
+                    }
+                }
+                var src=BitmapSource.Create(b.Width,b.Height,96,96,format,null,bytes,b.Width*4);
                 src.Freeze(); return src;
             }
         } catch { return null; }

@@ -2,6 +2,7 @@ bin/
 *.exe
 *.pdb
 pins.txt
+PinnedShortcuts/
 appearance.txt
 names.idx
 names.idx.tmp

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$Preview,[switch]$NoStartup,[switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
-$version = '1.22.0'
+$version = '1.23.0'
 $dest = Join-Path $env:LOCALAPPDATA 'AeroDock'
 $exe = Join-Path $dest 'AeroDock.exe'
 $installer = Join-Path $dest 'install.ps1'
@@ -69,6 +69,15 @@ if ($Uninstall) {
     Stop-InstalledDock
     Set-DockLink $startup $false
     Set-DockLink $menu $false
+    $copies = Join-Path $dest 'PinnedShortcuts'
+    if ((Test-Path -LiteralPath $copies -PathType Container) -and !((Get-Item -LiteralPath $copies -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        foreach ($copy in Get-ChildItem -LiteralPath $copies -Force -File) {
+            if ($copy.Name -match '^[a-f0-9]{64}\.(lnk|url|png)$' -and !($copy.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                Remove-Item -LiteralPath $copy.FullName -Force
+            }
+        }
+        if (!(Get-ChildItem -LiteralPath $copies -Force)) {[IO.Directory]::Delete($copies)}
+    }
     foreach ($path in @($exe,$pins,$installer,(Join-Path $dest 'names.idx'),(Join-Path $dest 'names.idx.tmp'),(Join-Path $dest 'quick-access.txt'),(Join-Path $dest 'transfers.dat'),(Join-Path $dest 'transfers.dat.tmp'),(Join-Path $dest 'views.txt'),(Join-Path $dest 'reveal.enabled'),(Join-Path $dest 'dialogs.enabled'),(Join-Path $dest 'redirect-folders.enabled'),(Join-Path $dest 'appearance.txt'))) {
         if (Test-Path -LiteralPath $path) {Remove-Item -LiteralPath $path}
     }

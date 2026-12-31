@@ -163,7 +163,13 @@ partial class AeroDock {
             if(!restore && !available)return null;
             string ext=Path.GetExtension(path).ToLowerInvariant();
             string title=ext==".lnk" || ext==".url" || ext==".exe"?Path.GetFileNameWithoutExtension(path):Path.GetFileName(path);
-            return new Item{Name=String.IsNullOrEmpty(title)?path:title,Id=path,PathShortcut=true,Image=available?Native.Icon(path):null};
+            var pin=new Item{Name=String.IsNullOrEmpty(title)?path:title,Id=path,PathShortcut=true};
+            if(IsShortcut(path) && !(available && Directory.Exists(path))){
+                if(restore)RememberShortcut(pin);
+                else pin.Image=ShortcutIcon(path);
+            }
+            if(available && pin.Image==null)pin.Image=Native.Icon(path);
+            return pin;
         }catch(Exception){return null;}
     }
     void PinPaths(string[] paths,int position){
@@ -200,7 +206,7 @@ partial class AeroDock {
         };
     }
     void OpenPin(Item item){
-        string path=item.Id;
+        string path=PinLocation(item);
         if(!NameIndex.LocalType(new DriveInfo(path.Substring(0,3)).DriveType))throw new IOException("This drive is unavailable.");
         if(Directory.Exists(path)){OpenLocation(path);return;}
         if(!File.Exists(path))throw new IOException("Pinned item unavailable. If it moved, unpin it and drag it here again.");
