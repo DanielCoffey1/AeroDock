@@ -15,7 +15,7 @@ Drag a desktop shortcut onto the dock to pin it. [Game shortcuts keep their icon
 
 **Windows 11 x64, version 22H2 or later.** Open a regular PowerShell window. You can install without admin rights, Git, Windhawk or a separate SDK.
 
-**On first install**, AeroDock backs up your desktop and applies [Twilight](docs/media/twilight-4k.png), a 4K landscape with dark mode and violet Windows accents. Updates keep your own wallpaper and colors. [Keep your current desktop or restore it later](docs/guide.md#twilight-desktop).
+**Fresh installs and reinstalls after uninstall** apply [Twilight](docs/media/twilight-4k.png), a 4K landscape with violet accents and dark mode for Windows and apps. Updates preserve your current theme. AeroDock keeps your original [desktop backup and restore options](docs/guide.md#twilight-desktop).
 
 [Review the installer](get.ps1) first. Only run the command if you trust this repository. It downloads and runs the installer on your PC.
 

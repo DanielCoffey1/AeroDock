@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$Preview,[switch]$NoStartup,[switch]$Uninstall,[switch]$ApplyTheme,[switch]$KeepTheme)
 $ErrorActionPreference = 'Stop'
-$version = '1.24.1'
+$version = '1.24.2'
 $dest = Join-Path $env:LOCALAPPDATA 'AeroDock'
 $exe = Join-Path $dest 'AeroDock.exe'
 $installer = Join-Path $dest 'install.ps1'
@@ -92,7 +92,9 @@ if (![Environment]::Is64BitOperatingSystem -or [int](Get-ItemProperty 'HKLM:\SOF
     throw 'Requires Windows 11 22H2 or newer on x64.'
 }
 $auto = !$NoStartup -and (!(Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath $startup))
-$firstInstall = !(Test-Path -LiteralPath $exe) -and !(Test-Path $key) -and !(Test-Path -LiteralPath (Join-Path $dest 'Twilight\Previous.txt'))
+# Uninstall keeps the original desktop backup. Only the app and its
+# registration distinguish an upgrade or repair from a fresh installation.
+$firstInstall = !(Test-Path -LiteralPath $exe) -and !(Test-Path -LiteralPath $key)
 $useTheme = !$KeepTheme -and ($ApplyTheme -or $firstInstall)
 # Compile before interrupting an existing installation.
 & "$PSScriptRoot\build.ps1"
@@ -123,7 +125,15 @@ if ($useTheme) {
     try {
         $theme = Start-Process -FilePath $exe -ArgumentList '--apply-twilight' -WindowStyle Hidden -PassThru -Wait
         if ($theme.ExitCode) {Write-Warning 'Twilight could not be applied. Check high contrast, slideshow and Windows personalization settings.'}
-        else {Write-Host 'Twilight applied. Use Dock settings > Desktop theme to restore your previous desktop.'}
+        else {
+            $mode = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction SilentlyContinue
+            if ($mode.SystemUsesLightTheme -eq 0 -and $mode.AppsUseLightTheme -eq 0) {
+                Write-Host 'Twilight applied with dark mode for Windows and apps.'
+            } else {
+                Write-Warning 'Twilight applied, but Windows did not confirm dark mode for both Windows and apps. Check Settings > Personalization > Colors.'
+            }
+            Write-Host 'Use Dock settings > Desktop theme to restore your previous desktop.'
+        }
     } catch {Write-Warning "Twilight setup skipped. $($_.Exception.Message)"}
 }
 Start-Process -FilePath $exe -WorkingDirectory $dest

@@ -15,7 +15,7 @@
 
 ## Install or update
 
-The first install applies the [Twilight desktop](#twilight-desktop). Upgrades keep your Windows personalization.
+A fresh install applies the [Twilight desktop](#twilight-desktop), including dark mode for Windows and apps. Uninstalling and reinstalling applies Twilight again. Running the installer over an existing copy keeps your Windows personalization.
 
 On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this one line. No Git, Windhawk, SDK or administrator access required.
 
@@ -45,9 +45,9 @@ The installer draws a 3840 × 2160 landscape using the same artwork style as the
 
 Change your wallpaper or colors in Windows whenever you like. Signing in, opening AeroDock and installing updates leave your changes alone. Preview mode also leaves your desktop alone.
 
-- **Skip Twilight** on a new PC by running the local installer with `-KeepTheme`.
+- **Skip Twilight** on a new install or reinstall by running the local installer with `-KeepTheme`.
 - **Apply it later** from **Dock settings → Desktop theme → Apply Twilight**.
-- **Go back** with **Dock settings → Desktop theme → Restore previous desktop**. This uses the first backup of your wallpaper, positioning and color settings. It replaces any changes made since then.
+- **Go back** with **Dock settings → Desktop theme → Restore previous desktop**. This restores the original wallpaper, positioning, colors and light or dark mode. Reinstalling keeps that first backup.
 
 AeroDock keeps the generated wallpaper and the original desktop backup in `%LOCALAPPDATA%\AeroDock\Twilight`. They stay on this PC. To return to your old desktop before uninstalling, restore it first. Uninstall leaves these files intact so Windows can continue to display your wallpaper.
 
