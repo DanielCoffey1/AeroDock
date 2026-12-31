@@ -1,7 +1,7 @@
 [CmdletBinding()]
-param([switch]$Preview,[switch]$NoStartup,[switch]$Uninstall)
+param([switch]$Preview,[switch]$NoStartup,[switch]$Uninstall,[switch]$ApplyTheme,[switch]$KeepTheme)
 $ErrorActionPreference = 'Stop'
-$version = '1.23.0'
+$version = '1.24.0'
 $dest = Join-Path $env:LOCALAPPDATA 'AeroDock'
 $exe = Join-Path $dest 'AeroDock.exe'
 $installer = Join-Path $dest 'install.ps1'
@@ -92,6 +92,8 @@ if (![Environment]::Is64BitOperatingSystem -or [int](Get-ItemProperty 'HKLM:\SOF
     throw 'Requires Windows 11 22H2 or newer on x64.'
 }
 $auto = !$NoStartup -and (!(Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath $startup))
+$firstInstall = !(Test-Path -LiteralPath $exe) -and !(Test-Path $key) -and !(Test-Path -LiteralPath (Join-Path $dest 'Twilight\Previous.txt'))
+$useTheme = !$KeepTheme -and ($ApplyTheme -or $firstInstall)
 # Compile before interrupting an existing installation.
 & "$PSScriptRoot\build.ps1"
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
@@ -116,6 +118,13 @@ foreach ($name in $metadata.Keys) {
 }
 foreach ($name in @('NoModify','NoRepair')) {
     New-ItemProperty -Path $key -Name $name -Value 1 -PropertyType DWord -Force | Out-Null
+}
+if ($useTheme) {
+    try {
+        $theme = Start-Process -FilePath $exe -ArgumentList '--apply-twilight' -WindowStyle Hidden -PassThru -Wait
+        if ($theme.ExitCode) {Write-Warning 'Twilight could not be applied. Check high contrast, slideshow and Windows personalization settings.'}
+        else {Write-Host 'Twilight applied. Use Dock settings > Desktop theme to restore your previous desktop.'}
+    } catch {Write-Warning "Twilight setup skipped. $($_.Exception.Message)"}
 }
 Start-Process -FilePath $exe -WorkingDirectory $dest
 Write-Host "Installed AeroDock $version. Tap the Windows key to search. Remove it in Settings > Apps > Installed apps."

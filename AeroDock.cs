@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.23.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.24.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -163,7 +163,9 @@ partial class AeroDock : Application {
         };
     }
     void Toggle(){
+        DismissTray();
         if(menu.IsVisible){menu.Hide();return;}
+        UpdateTrayTime();
         menu.Width=Math.Min(712,SystemParameters.PrimaryScreenWidth-24);
         menu.Height=Math.Min(582,dock.Top-28);
         menu.Left=(SystemParameters.PrimaryScreenWidth-menu.Width)/2;
@@ -279,19 +281,25 @@ partial class AeroDock : Application {
         timer.Tick+=(s,e)=>{
             CheckApps();
             IndexTick();
-            if(hidden && Native.IsWindowVisible(Native.Tray))Native.ShowWindow(Native.Tray,0);
+            if(menu.IsVisible)UpdateTrayTime();
+            if(hidden && !trayTimer.IsEnabled && Native.IsWindowVisible(Native.Tray))Native.ShowWindow(Native.Tray,0);
             if(released)Native.SetTrayStrip(true);
             if(dock.IsVisible)RefreshDock();
         };
         timer.Start();
     }
     protected override void OnExit(ExitEventArgs e){
+        DismissTray();
         foreach(var watcher in appWatchers)watcher.Dispose();
         EnableDialogs(false);EnableReveals(false);TransferQueue.Stop();Native.ReleaseWindowsKey();
         visibilityTimer.Stop();timer.Stop();if(hidden)Native.RestoreTray(released);fileIndex.Dispose();base.OnExit(e);
     }
     [STAThread] public static int Main(string[] args){
         Native.SetProcessDpiAwarenessContext(new IntPtr(-4));
+        if(args.Length==1 && (args[0]=="--apply-twilight" || args[0]=="--restore-theme")){
+            try{DesktopTheme(args[0]=="--restore-theme");return 0;}
+            catch(Exception ex){Debug.WriteLine(ex.Message);return 1;}
+        }
         if(args.Length>=2 && args[0]=="--shell-view")return ShellWindow.Run(args);
         if(args.Length>=2 && args[0]=="--watch"){Native.Recover(Int32.Parse(args[1]),args.Length==3 && args[2]=="strip");return 0;}
         string target=null;

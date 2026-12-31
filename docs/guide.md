@@ -5,7 +5,7 @@
 | I want to… | Go to |
 | --- | --- |
 | Set up AeroDock | [Install or update](#install-or-update) · [Preview](#preview-or-install-from-local-source) · [Remove](#remove) |
-| Customize the dock | [Settings and pins](#customize-and-use) · [Drag to pin](#drag-to-pin) · [Windows key](#windows-key-behavior) |
+| Customize the dock | [Twilight desktop](#twilight-desktop) · [System tray](#system-tray) · [Settings and pins](#customize-and-use) · [Drag to pin](#drag-to-pin) · [Windows key](#windows-key-behavior) |
 | Use the launcher | [Search and power](#search-and-power) · [Local search index](#local-search-index) |
 | Browse folders | [AeroFiles](#aerofiles) · [Views and previews](#views-and-previews) · [Quick Access](#quick-access) |
 | Work with files | [File management](#everyday-file-management) · [Transfers](#transfers-and-history) · [Search contents](#search-document-contents) · [ZIP](#create-a-zip) · [Extract](#browse-and-extract-archives) |
@@ -14,6 +14,8 @@
 | Work with the source | [Build](#build-only) · [Publish an update](#publishing-updates) |
 
 ## Install or update
+
+The first install applies the [Twilight desktop](#twilight-desktop). Upgrades keep your Windows personalization.
 
 On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this one line. No Git, Windhawk, SDK or administrator access required.
 
@@ -35,6 +37,20 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 -Pre
 
 Preview runs above the current taskbar without installation. Click the lavender Start icon or press **Ctrl+Alt+Space**. Choose **Exit dock** before installing. Omit `-Preview` to install, or replace it with `-NoStartup` to skip automatic startup. RemoteSigned applies only to the new PowerShell process.
 
+## Twilight desktop
+
+[![Twilight at 4K, with a peach sun setting over a violet mountain lake](media/twilight-4k.png)](media/twilight-4k.png)
+
+The installer draws a 3840 × 2160 landscape using the same artwork style as the launcher and AeroFiles. It fills one screen or spans multiple active displays, sets Windows and apps to dark mode and applies a violet accent. High contrast, active slideshows and Windows policies can prevent setup. Live wallpaper apps may cover the Windows background.
+
+Change your wallpaper or colors in Windows whenever you like. Signing in, opening AeroDock and installing updates leave your changes alone. Preview mode also leaves your desktop alone.
+
+- **Skip Twilight** on a new PC by running the local installer with `-KeepTheme`.
+- **Apply it later** from **Dock settings → Desktop theme → Apply Twilight**.
+- **Go back** with **Dock settings → Desktop theme → Restore previous desktop**. This uses the first backup of your wallpaper, positioning and color settings. It replaces any changes made since then.
+
+AeroDock keeps the generated wallpaper and the original desktop backup in `%LOCALAPPDATA%\AeroDock\Twilight`. They stay on this PC. To return to your old desktop before uninstalling, restore it first. Uninstall leaves these files intact so Windows can continue to display your wallpaper.
+
 ## Remove
 
 Go to **Settings → Apps → Installed apps**, find **AeroDock**, select **… → Uninstall** and confirm. The uninstaller closes the dock, restores the taskbar, and removes its shortcuts, program files, the local index and local pins. To back up your pins, copy `pins.txt` and the `PinnedShortcuts` folder from `%LOCALAPPDATA%\AeroDock` before uninstalling.
@@ -50,6 +66,12 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "$env:LOCALAPPDATA
 AeroDock combines a centered Windows 11 dock with a translucent launcher for apps, settings, files and folders. The launcher and AeroFiles share a twilight theme, with an illustrated sidebar and lavender selection highlights. The launcher shows up to six of your own dock pins above the app list. Type to filter results, or pick a category on the left. Use the controls at the bottom for Dock settings, Windows settings, Exit dock and Power. The dock shows pinned apps and open windows with running indicators. Its background resizes with the icons.
 
 AeroDock runs separately from Explorer. It hides the primary Windows taskbar while active and restores it on exit. It requires neither Windhawk nor administrator access. It does not install or change Windhawk mods.
+
+## System tray
+
+Tap the **Windows key** and choose **System tray** below **Folders**. The clock shows the local time. Hover for the date. The real Windows notification area appears at the lower right with your usual tray icons, hidden icons arrow, network, sound and calendar. Right-click an app icon to use its own menu.
+
+Click away, press **Esc** or reopen the launcher to dismiss it. The tray also hides after 15 seconds away from the controls. On Windows layouts where the corner cannot be isolated, the full taskbar appears temporarily. **Win+A** and **Win+N** still work. The tray button is disabled in preview because the taskbar is already visible.
 
 ## Customize and use
 
@@ -208,9 +230,9 @@ To include folder windows launched explicitly by other programs, turn on **Also 
 
 ## Compatibility and troubleshooting
 
-AeroDock uses its own twilight design. It uses the Windows Apps folder for applications and its own index for local name matches. It does not provide web search, tray flyouts, jump lists or taskbar previews.
+AeroDock uses its own twilight design. It uses the Windows Apps folder for applications and its own index for local name matches. It does not provide web search, jump lists or taskbar previews.
 
-The primary taskbar is hidden as a whole, including its tray. Secondary taskbars are unchanged. The dock hides when the foreground window is maximized on the primary display or covers it in fullscreen, including borderless games. It returns when you switch to a smaller window or the desktop. Tap the Windows key to open AeroDock while hidden.
+The primary taskbar is hidden until you request the [system tray](#system-tray) or exit AeroDock. Secondary taskbars are unchanged. The dock hides when the foreground window is maximized on the primary display or covers it in fullscreen, including borderless games. It returns when you switch to a smaller window or the desktop. Tap the Windows key to open AeroDock while hidden.
 
 In installed mode, AeroDock temporarily releases the primary taskbar’s reserved bottom strip when Windows exposes a matching work area. The exit handler and recovery process restore it. If an already maximized app keeps the old gap, restore and maximize that window once.
 

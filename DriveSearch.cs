@@ -191,11 +191,13 @@ partial class AeroDock {
                 return null;
             }
             var rows=new List<Record>();
+            bool themeFiles=Ignore.Equals(parent,themePrefix);
             try{
                 do{
                     var name=entry.Name;
                     if(name=="." || name==".." || String.IsNullOrEmpty(name) || (entry.Attributes&Skip)!=0)continue;
                     if(Ignore.Equals(name,"PinnedShortcuts") && Ignore.Equals(parent+name,shortcutDir))continue;
+                    if(themeFiles && name.StartsWith("Previous",StringComparison.OrdinalIgnoreCase))continue;
                     if(cache!=null && name.StartsWith("names.idx",StringComparison.OrdinalIgnoreCase) &&
                         (Ignore.Equals(parent+name,cache) || Ignore.Equals(parent+name,cache+".tmp")))continue;
                     rows.Add(new Record(name,(entry.Attributes&FileAttributes.Directory)!=0));

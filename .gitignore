@@ -3,6 +3,7 @@ bin/
 *.pdb
 pins.txt
 PinnedShortcuts/
+Twilight/
 appearance.txt
 names.idx
 names.idx.tmp

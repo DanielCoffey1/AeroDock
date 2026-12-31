@@ -51,6 +51,7 @@ partial class AeroDock {
             b.MouseLeave+=(s,e)=>SideState(id,false);b.MouseEnter+=(s,e)=>SideState(id,true);
             tabs.Add(b);group.Children.Add(b);
         }
+        group.Children.Add(TrayButton());
         var viewport=new ScrollViewer{Content=group,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         group.VerticalAlignment=VerticalAlignment.Top;categories.Children.Add(viewport);
         categories.SizeChanged+=(s,e)=>mountains.Opacity=Math.Max(0,Math.Min(1,(categories.ActualHeight-298)/140));

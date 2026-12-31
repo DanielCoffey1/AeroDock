@@ -7,7 +7,7 @@ using System.Windows.Media;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 
-internal static class Native {
+internal static partial class Native {
     // Only track whether a Windows key is held alone. Route plain Win+E to AeroFiles.
     internal const int ToggleLauncher = 0x8001;
     delegate IntPtr KeyCallback(int code, IntPtr message, IntPtr data);
@@ -80,7 +80,7 @@ internal static class Native {
     [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] internal static extern int GetWindowText(IntPtr h,StringBuilder s,int n);
     [DllImport("user32.dll")] internal static extern IntPtr GetClassLongPtr(IntPtr h,int index);
-    [DllImport("user32.dll")] internal static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr w,IntPtr l,uint flags,uint ms,out IntPtr result);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] internal static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr w,IntPtr l,uint flags,uint ms,out IntPtr result);
     internal delegate bool Callback(IntPtr h,IntPtr p);
     [DllImport("user32.dll")] internal static extern bool EnumWindows(Callback f,IntPtr p);
     [DllImport("dwmapi.dll")] internal static extern int DwmGetWindowAttribute(IntPtr h,int attr,out int val,int size);
@@ -201,6 +201,7 @@ internal static class Native {
         },IntPtr.Zero);
     }
     internal static void RestoreTray(bool released){
+        UnclipTray();
         if(released)SetTrayStrip(false);
         ShowWindow(Tray,8);
     }

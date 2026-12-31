@@ -190,6 +190,9 @@ partial class AeroDock {
         var body=new DockPanel{Margin=new Thickness(26,20,26,22)};root.Children.Add(body);
         var top=new DockPanel{Margin=new Thickness(0,0,0,18)};
         Place(top,Command("Done","Close dock settings",()=>preferences.Close(),true),Dock.Right);
+        var theme=Command("Desktop theme","Apply Twilight or restore the previous desktop",ShowThemeMenu);
+        theme.IsEnabled=!preview;
+        Place(top,theme,Dock.Right);
         status=Label("Changes save automatically",12);status.Foreground=Ink("#ADC0CD");status.Margin=new Thickness(8,0,14,0);
         Place(top,status,Dock.Right);var mark=Wordmark();Place(top,mark,Dock.Left);
         var heading=Caption("Settings",17,Muted);heading.Margin=new Thickness(10,0,0,0);top.Children.Add(heading);Place(body,top,Dock.Top);
