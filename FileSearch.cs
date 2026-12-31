@@ -37,7 +37,8 @@ partial class AeroDock {
             }else if(item.Keywords!=null)Process.Start(new ProcessStartInfo(item.Id){UseShellExecute=true});
             else{
                 if(item.Id=="Microsoft.Windows.Explorer")allowExplorerUntil=Stopwatch.GetTimestamp()+3*Stopwatch.Frequency;
-                item.ShellItem.InvokeVerb();
+                if(item.RegisteredApp)RegisteredEntry(item.Id).InvokeVerb();
+                else item.ShellItem.InvokeVerb();
             }
             menu.Hide();
         }catch(Exception ex){MessageBox.Show(ex.Message,"AeroDock Search");}
@@ -60,7 +61,7 @@ partial class AeroDock {
         if(menu.IsVisible && running==null && displayedVersion!=fileIndex.Version &&
             scope!=1 && scope!=2 && query.Text.Trim().Length>=(scope==0?2:1))Filter(true);
     }
-    async void Filter(bool refresh=false){
+    async void Filter(bool refresh=false,bool appsChanged=false){
         displayedVersion=fileIndex.Version;
         if(running!=null)running.Cancel();
         if(!menu.IsVisible)return;
@@ -71,9 +72,11 @@ partial class AeroDock {
             var builtins=scope>=3?new List<Item>():q.Length==0 && scope==2?pages.OrderBy(x=>x.Name).ToList():
                 Lookup(q).Where(x=>scope==0 || (scope==1)==(x.Keywords==null)).ToList();
             bool search=scope!=1 && scope!=2 && q.Length>=(scope==0?2:1);
-            if(!refresh){
+            if(!refresh || (appsChanged && !search)){
                 note.Text=search?"Searching this PC…":scope>=3?"Type a name to search this PC":"↑ ↓  Select     Enter  Open     Esc  Close";
-                Render(builtins,null,search);
+                double offset=scroll.VerticalOffset;
+                Render(builtins,appsChanged && index>0 && index<matches.Count?matches[index]:null,search);
+                if(appsChanged && offset>0)scroll.ScrollToVerticalOffset(offset);
             }
             if(!search)return;
             if(!refresh)await Task.Delay(35,token);
@@ -81,8 +84,8 @@ partial class AeroDock {
             var files=await Task.Run(()=>fileIndex.Search(q,filter,token),token);
             if(token.IsCancellationRequested || !menu.IsVisible)return;
             var list=builtins.Take(3).Concat(files.Take(6)).Concat(builtins.Skip(3)).Concat(files.Skip(6)).ToList();
-            if(!refresh || !matches.Select(x=>x.Id).SequenceEqual(list.Select(x=>x.Id))){
-                var selected=matches.Count>index?matches[index]:null;
+            if(!refresh || appsChanged || !matches.Select(x=>x.Id).SequenceEqual(list.Select(x=>x.Id))){
+                var selected=matches.Count>index && !(appsChanged && index==0)?matches[index]:null;
                 double offset=scroll.VerticalOffset;
                 Render(list,selected==null?null:list.FirstOrDefault(x=>x.Id==selected.Id),false);
                 if(offset>0)scroll.ScrollToVerticalOffset(offset);

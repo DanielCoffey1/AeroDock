@@ -16,7 +16,7 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyTitle("AeroDock")]
 [assembly: System.Reflection.AssemblyProduct("AeroDock")]
 [assembly: System.Reflection.AssemblyCompany("DanielCoffey1")]
-[assembly: System.Reflection.AssemblyVersion("1.21.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.22.0.0")]
 
 partial class AeroDock : Application {
     class Item {
@@ -24,7 +24,7 @@ partial class AeroDock : Application {
         public dynamic ShellItem;
         public ImageSource Image;
         public IntPtr Handle;
-        public bool PathShortcut,LocalExe, Local, Folder;
+        public bool RegisteredApp,PathShortcut,LocalExe, Local, Folder;
         public ImageSource Picture() {
             if(PathShortcut)return Image;
             return Image ?? (Image=Native.Icon("shell:AppsFolder\\"+Id));
@@ -103,19 +103,7 @@ partial class AeroDock : Application {
     }
     bool explicitExplorer;
     void Catalog() {
-        dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
-        dynamic folder=shell.NameSpace("shell:AppsFolder");
-        foreach(dynamic app in folder.Items()){
-            try {
-                string name=app.Name, id=app.Path;
-                if(!String.IsNullOrWhiteSpace(name) && !String.IsNullOrEmpty(id))
-                {
-                    string target=null;
-                    try{target=app.ExtendedProperty("System.Link.TargetParsingPath") as string;}catch{}
-                    apps.Add(new Item{Name=name,Id=id,ShellItem=app,Target=target});
-                }
-            } catch(System.Runtime.InteropServices.COMException){}
-        }
+        StartAppCatalog();
         filesApp.Image=Emblem;
         apps.Add(filesApp);
         apps.Sort((a,b)=>String.Compare(a.Name,b.Name,true));
@@ -158,6 +146,7 @@ partial class AeroDock : Application {
         query.GotKeyboardFocus+=(s,e)=>{if(powerOpen)BackToApps();};
         menu.PreviewKeyDown+=(s,e)=>{
             if(e.Key==Key.OemComma && Keyboard.Modifiers==ModifierKeys.Control)ShowPreferences();
+            else if(!powerOpen && e.Key==Key.F5 && scope<=1)CheckApps(true);
             else if(powerOpen){
                 if(e.Key!=Key.Escape)return;
                 if(confirming)ShowPower();else BackToApps();
@@ -179,7 +168,8 @@ partial class AeroDock : Application {
         menu.Height=Math.Min(582,dock.Top-28);
         menu.Left=(SystemParameters.PrimaryScreenWidth-menu.Width)/2;
         menu.Top=dock.Top-menu.Height-9;
-        menu.Show();Native.SetForegroundWindow(new WindowInteropHelper(menu).Handle);menu.Activate();Choose(0);
+        menu.Show();CheckApps();
+        Native.SetForegroundWindow(new WindowInteropHelper(menu).Handle);menu.Activate();Choose(0);
     }
     void AddButton(FrameworkElement icon,string name,Action click,bool running,bool active,Slot slot=null){
         var grid=new Grid{Width=iconSize+gap,Height=iconSize+22};
@@ -287,6 +277,7 @@ partial class AeroDock : Application {
             if(File.Exists(dialogsOption))EnableDialogs(true);
         }
         timer.Tick+=(s,e)=>{
+            CheckApps();
             IndexTick();
             if(hidden && Native.IsWindowVisible(Native.Tray))Native.ShowWindow(Native.Tray,0);
             if(released)Native.SetTrayStrip(true);
@@ -295,6 +286,7 @@ partial class AeroDock : Application {
         timer.Start();
     }
     protected override void OnExit(ExitEventArgs e){
+        foreach(var watcher in appWatchers)watcher.Dispose();
         EnableDialogs(false);EnableReveals(false);TransferQueue.Stop();Native.ReleaseWindowsKey();
         visibilityTimer.Stop();timer.Stop();if(hidden)Native.RestoreTray(released);fileIndex.Dispose();base.OnExit(e);
     }

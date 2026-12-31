@@ -64,6 +64,7 @@ Select a group of photos to [rename them together](docs/guide.md#everyday-file-m
 | Keys | Action |
 | --- | --- |
 | <kbd>Win</kbd> | Open the launcher and start typing |
+| <kbd>F5</kbd> | [Refresh installed apps](docs/guide.md#finding-newly-installed-apps) in All, Apps or Dock settings |
 | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Show a local search result in AeroFiles |
 | <kbd>Win</kbd> + <kbd>E</kbd> | Open AeroFiles |
 | <kbd>Ctrl</kbd> + <kbd>T</kbd> | Open a tab |

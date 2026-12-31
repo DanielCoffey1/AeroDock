@@ -21,7 +21,7 @@ On x64 Windows 11 22H2 or later, open a normal PowerShell window and paste this 
 irm https://raw.githubusercontent.com/DanielCoffey1/AeroDock/main/get.ps1 | iex
 ```
 
-This runs [get.ps1](../get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads thirty files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
+This runs [get.ps1](../get.ps1) from this repository. Review it first and run it only if you trust this repository. It downloads the build files from a specific commit, checks their SHA-256 hashes and compiles the app with the Windows .NET Framework compiler. The checks protect against mismatched files. They do not authenticate the initial script. Managed computers may restrict scripts or app installation.
 
 AeroDock opens immediately and appears in **Start** and **Settings → Apps → Installed apps**. It runs at sign-in by default. Run the command again to install the published version over an existing copy. Updates restart the app and preserve your pins and startup shortcut preference.
 
@@ -90,6 +90,12 @@ A gear icon and **Settings** label identify pages that open directly in the Sett
 Search uses a built-in English catalog of 83 [Windows Settings destinations](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings). Availability varies by hardware, Windows version and policy. Searching never initiates a PC power action.
 
 Select the **power icon** at the bottom right of the launcher for **Lock**, **Sleep**, **Sign out**, **Restart**, or **Shut down**. Confirm your choice or select **Cancel**. Save work before signing out, restarting or shutting down. AeroDock does not force apps to close. Sleep depends on PC support. In preview mode you can inspect the prompts but cannot execute the actions. **Exit dock** closes only AeroDock.
+
+### Finding newly installed apps
+
+AeroDock watches your personal and shared Start menus for shortcut changes. It refreshes **All**, **Apps** and **Dock settings → Find apps** in the background, even with a search open. For apps that register without a shortcut, it checks the Windows Apps folder every 30 seconds while the launcher or settings are open and every five minutes otherwise.
+
+Press **F5** in **All**, **Apps** or **Dock settings** to check immediately. If an app is still missing, press **Win+R**, enter `shell:AppsFolder` and check whether Windows lists it. A downloaded installer by itself does not register an app. For portable apps, drag the executable or shortcut onto the dock. **Rebuild index** refreshes file and folder names separately.
 
 ### Local search index
 
@@ -214,4 +220,4 @@ Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1` 
 
 ## Publishing updates
 
-The one-line installer uses the release pinned in get.ps1. After committing changes to the thirty build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.
+The one-line installer uses the release pinned in get.ps1. After committing changes to the build inputs, update the commit ID and matching file hashes in get.ps1 to publish a new installer version.

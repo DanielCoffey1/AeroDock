@@ -292,12 +292,16 @@ partial class AeroDock {
                 CornerRadius=new CornerRadius(14),Margin=left?new Thickness(0,0,7,0):new Thickness(7,0,0,0)});
         }
         preferences=Glass("AeroDock Settings",root);
+        CheckApps();
         preferences.Width=Math.Min(850,SystemParameters.PrimaryScreenWidth-16);
         preferences.Height=Math.Min(742,dock.Top-30);
         preferences.Left=(SystemParameters.PrimaryScreenWidth-preferences.Width)/2;
         preferences.Top=Math.Max(0,(dock.Top-preferences.Height)/2);
         top.MouseLeftButtonDown+=(s,e)=>{if(e.LeftButton==MouseButtonState.Pressed)preferences.DragMove();};
-        preferences.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){e.Handled=true;preferences.Close();}};
+        preferences.PreviewKeyDown+=(s,e)=>{
+            if(e.Key==Key.Escape){e.Handled=true;preferences.Close();}
+            else if(e.Key==Key.F5){e.Handled=true;CheckApps(true);}
+        };
         preferences.Closed+=(s,e)=>{preferences=null;indexLabel=null;status=null;pinnedList=null;catalogList=null;searchBox=null;};
         RenderLists();preferences.Show();preferences.Activate();searchBox.Focus();
     }
