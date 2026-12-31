@@ -1,9 +1,9 @@
-# AeroDock 1.24.1. Download only the inputs needed to build and install.
+# AeroDock 1.24.2. Download only the inputs needed to build and install.
 & {
     $ErrorActionPreference = 'Stop'
-    $base = 'https://raw.githubusercontent.com/DanielCoffey1/AeroDock/cd0c0c7e9d6955327e44c6440e5f404bd5aacc14'
+    $base = 'https://raw.githubusercontent.com/DanielCoffey1/AeroDock/011de17d0aebe7e8fd85a49d9582c1f2978985e4'
     $expected = @{
-        'AeroDock.cs' = '3143CEB41915421A42937363F0C7F8123E120F69A2E4F4209E87F984FFB5FD78'
+        'AeroDock.cs' = '6AD48579D7771F3220551863290D9645ADC5FDFEC9EE4A2B3BBDBA15E2EF83F3'
         'AeroFiles.cs' = '2B055F06F7C351744A80E3FA818BA0DD69EAB4150BF5F2E7E873BB1E728A3028'
         'AppCatalog.cs' = 'D6A1F2C8020AADEC181C819A052F946A10434AB79E7B8FA520FA88DBCFF9A65C'
         'ArchiveBrowser.cs' = '09652E1F0EC5775A3FCD1260A7B8C9803B32E1FBA77D0465509A658946790CED'
@@ -19,7 +19,7 @@
         'FileViews.cs' = '8D1F965CAEE1FE3A113ED8DADBF6895F506E699BDA4829EC84F94811F2B3765D'
         'FolderRouting.cs' = 'A9A685EA14D4756B6AB253914D18F42CBE6DE3219E9C303689DDC4986FE23AEF'
         'FolderTools.cs' = '4349D5843C7E572E5E8E4600565019EF2BBF1FC310B94CCA5A9603CDDBAF4949'
-        'install.ps1' = '8CA573384C76832D02621D83589EAD285829C7B54D52487A6BB45CC7B26DF53E'
+        'install.ps1' = '7E09D77520E030B057C2441E0EE01B9CB965ECC75F57135FFFFC7D0A562D2FE8'
         'Launcher.cs' = 'C047474869B7E32A3E81636E9253E3DEF1E3883D5DB987B6FB006926ABC22477'
         'LauncherView.cs' = '52C0079FE2FA8AB907FFB2F1DD1BC686BA9BCF692AA4DECF1B141D5B0EB53C08'
         'MoreActions.cs' = '9FED3668A37B0C43D7D624B68A2D1AA73C0C6749151416660EC8036857647FB3'
@@ -43,7 +43,7 @@
     New-Item -ItemType Directory -Path $dir | Out-Null
     $client = New-Object System.Net.WebClient
     try {
-        Write-Host 'Downloading AeroDock 1.24.1...'
+        Write-Host 'Downloading AeroDock 1.24.2...'
         foreach ($name in $expected.Keys) {
             $path = Join-Path $dir $name
             $client.DownloadFile("$base/$name",$path)
